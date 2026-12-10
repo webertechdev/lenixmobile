@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { services, users } from "@/drizzle/schema";
-import { count, eq, desc, ilike, or } from "drizzle-orm";
+import { count, eq, desc, ilike, or, sql } from "drizzle-orm";
 import { createClient } from "@/utils/supabase/server";
 
 async function requireUser() {
@@ -53,7 +53,7 @@ export async function GET(req: Request) {
           ilike(services.code, `%${searchQuery}%`),
           ilike(services.category, `%${searchQuery}%`),
           ilike(services.description, `%${searchQuery}%`),
-          ilike(services.fee, `%${searchQuery}%`),
+          sql`cast(${services.fee} as text) ilike ${`%${searchQuery}%`}`,
         )
       : undefined;
 
