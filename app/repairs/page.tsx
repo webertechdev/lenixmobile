@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Plus, Database, UserCheck, Users, Wrench, CheckCircle, RotateCcw, XCircle } from 'lucide-react';
+import { Plus, Database, UserCheck, Users, Wrench, CheckCircle, RotateCcw, XCircle, CreditCard, ArrowLeftRight, PackageOpen } from 'lucide-react';
 import Link from 'next/link';
 import { CSVImporter } from '@/features/repairs/components/CSVImporter';
 import { RepairsListClient } from '@/features/repairs/components/RepairsListClient';
@@ -234,6 +234,39 @@ Phone: row.repair.phoneNumber,
             <div>
               <p className="text-xl font-bold">{statusCounts.completed || 0}</p>
               <p className="text-xs text-muted-foreground">Completed</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-3 py-3">
+            <div className="p-2 rounded-lg bg-cyan-100 dark:bg-cyan-950">
+              <ArrowLeftRight className="h-4 w-4 text-cyan-600" />
+            </div>
+            <div>
+              <p className="text-xl font-bold">{statusCounts.swapped || 0}</p>
+              <p className="text-xs text-muted-foreground">Swapped</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-3 py-3">
+            <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-950">
+              <PackageOpen className="h-4 w-4 text-indigo-600" />
+            </div>
+            <div>
+              <p className="text-xl font-bold">{statusCounts.waiting_swap || 0}</p>
+              <p className="text-xs text-muted-foreground">Waiting Swap</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-3 py-3">
+            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-950">
+              <CreditCard className="h-4 w-4 text-amber-600" />
+            </div>
+            <div>
+              <p className="text-xl font-bold">{statusCounts.waiting_payment || 0}</p>
+              <p className="text-xs text-muted-foreground">Waiting Payment</p>
             </div>
           </CardContent>
         </Card>

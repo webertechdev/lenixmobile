@@ -1,11 +1,20 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { inventory } from '@/drizzle/schema';
+import { ilike, or, sql } from 'drizzle-orm';
 import { createClient } from '@/utils/supabase/server';
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const items = await db.select().from(inventory);
+    const query = new URL(req.url).searchParams.get('q')?.trim() || '';
+    const searchCondition = query ? or(
+      ilike(inventory.partName, `%${query}%`),
+      ilike(inventory.partCode, `%${query}%`),
+      ilike(inventory.supplier, `%${query}%`),
+      ilike(inventory.category, `%${query}%`),
+      sql`cast(${inventory.quantity} as text) ilike ${`%${query}%`}`,
+    ) : undefined;
+    const items = await db.select().from(inventory).where(searchCondition);
     return NextResponse.json(items);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

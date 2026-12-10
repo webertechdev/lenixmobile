@@ -17,7 +17,7 @@ EXCEPTION
 END $$;
 --> statement-breakpoint
 DO $$ BEGIN
- CREATE TYPE "public"."status" AS ENUM('open', 'in_progress', 'waiting_parts', 'quality_check', 'completed', 'returned', 'cancelled');
+ CREATE TYPE "public"."status" AS ENUM('open', 'in_progress', 'waiting_parts', 'swapped', 'waiting_swap', 'waiting_payment', 'quality_check', 'completed', 'returned', 'cancelled');
 EXCEPTION
  WHEN duplicate_object THEN null;
 END $$;

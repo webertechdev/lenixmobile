@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { repairs, customers, repairParts, inventory } from '@/drizzle/schema';
+import { repairs, customers, repairParts, inventory, statusHistory } from '@/drizzle/schema';
 import { logAction } from '@/features/audit/services/audit-service';
 import { count, eq, sql, and } from 'drizzle-orm';
 export async function generateRepairNumber() {
@@ -109,10 +109,22 @@ export async function updateRepair(id: number, data: any, userId: number) {
     .update(repairs)
     .set({
       ...updateData,
+      ...(updateData.status === 'completed' && !updateData.dateCompleted
+        ? { dateCompleted: new Date() }
+        : {}),
       updatedAt: new Date(),
     })
     .where(eq(repairs.id, id))
     .returning();
+
+  if (oldRepair && updatedRepair && oldRepair.status !== updatedRepair.status) {
+    await db.insert(statusHistory).values({
+      repairId: id,
+      previousStatus: oldRepair.status,
+      newStatus: updatedRepair.status,
+      changedBy: userId,
+    });
+  }
 
   await logAction(
     "repairs",

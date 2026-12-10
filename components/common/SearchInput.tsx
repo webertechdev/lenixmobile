@@ -26,7 +26,8 @@ export function SearchInput({
 
   useEffect(() => {
     const normalizedQuery = query.trim();
-    if (normalizedQuery === (value || "").trim()) return;
+    const currentQuery = searchParams.get("q")?.trim() || "";
+    if (normalizedQuery === currentQuery) return;
 
     const timeout = window.setTimeout(() => {
       const params = new URLSearchParams(searchParams.toString());
@@ -34,10 +35,10 @@ export function SearchInput({
       else params.delete("q");
       params.set("page", "1");
       router.replace(`${pathname}?${params.toString()}`);
-    }, 250);
+    }, 300);
 
     return () => window.clearTimeout(timeout);
-  }, [pathname, query, router, searchParams, value]);
+  }, [pathname, query, router, searchParams]);
 
   return (
     <div className={`relative w-full md:w-80 ${className}`}>
