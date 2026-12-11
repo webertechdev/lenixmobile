@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { updateRepair, deleteRepair } from '@/features/repairs/services/repair-service';
 import { createClient } from '@/utils/supabase/server';
+import { requireWriteAccess } from "@/lib/auth/permissions";
 import { db } from '@/lib/db';
 import { users, repairs } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
@@ -43,6 +44,9 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
+
     const userId = await getUserId(user.id);
     const data = await req.json();
     
@@ -66,6 +70,9 @@ export async function DELETE(
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
 
     const userId = await getUserId(user.id);
     const deletedRepair = await deleteRepair(repairId, userId || 0);

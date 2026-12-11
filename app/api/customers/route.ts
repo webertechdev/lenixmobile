@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { customers } from '@/drizzle/schema';
 import { ilike, or } from 'drizzle-orm';
 import { createClient } from '@/utils/supabase/server';
+import { requireWriteAccess } from "@/lib/auth/permissions";
 
 export async function GET(req: Request) {
   try {
@@ -29,6 +30,9 @@ export async function POST(req: Request) {
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
 
     const data = await req.json();
     const [newCustomer] = await db.insert(customers).values(data).returning();

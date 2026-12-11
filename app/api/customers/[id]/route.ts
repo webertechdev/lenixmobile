@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { updateCustomer, deleteCustomer } from '@/features/customers/services/customer-service';
 import { createClient } from '@/utils/supabase/server';
+import { requireWriteAccess } from "@/lib/auth/permissions";
 
 export async function PATCH(
   req: Request,
@@ -15,6 +16,9 @@ export async function PATCH(
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
 
     const data = await req.json();
     const updatedCustomer = await updateCustomer(customerId, data);
@@ -37,6 +41,9 @@ export async function DELETE(
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
 
     const deletedCustomer = await deleteCustomer(customerId);
     return NextResponse.json(deletedCustomer);

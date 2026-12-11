@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ export default function SettingsPage() {
   const [userEmail, setUserEmail] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [promoting, setPromoting] = useState(false);
+  const router = useRouter();
   const supabase = createClient();
 
   useEffect(() => {
@@ -34,6 +36,10 @@ export default function SettingsPage() {
           const response = await fetch("/api/auth/sync-user", { method: "POST" });
           const data = await response.json();
           if (data.user) {
+            if (data.user.role === "viewer") {
+              router.replace("/dashboard");
+              return;
+            }
             setUserRole(data.user.role);
             setUserName(data.user.name || "");
           }
@@ -46,7 +52,9 @@ export default function SettingsPage() {
     };
 
     checkUserRole();
-  }, [supabase]);
+  }, [router, supabase]);
+
+  if (userRole === "viewer") return null;
 
   const handlePromoteToAdmin = async () => {
     try {

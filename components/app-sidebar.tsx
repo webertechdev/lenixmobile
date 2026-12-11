@@ -162,6 +162,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="border-t p-4">
         <SidebarMenu>
+          {userRole !== "viewer" && (
           <SidebarMenuItem>
             <SidebarMenuButton asChild tooltip="Settings">
               <Link href="/settings">
@@ -170,6 +171,7 @@ export function AppSidebar() {
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
+          )}
           <SidebarMenuItem>
             <SidebarMenuButton 
               className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50"

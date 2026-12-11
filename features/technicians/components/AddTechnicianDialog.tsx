@@ -27,6 +27,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
     phone: "",
     specialization: "",
     role: "technician",
+    password: "",
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,7 +39,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
       const response = await fetch("/api/technicians/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({ ...formData, password: formData.password || undefined }),
       });
 
       const result = await response.json();
@@ -47,9 +48,12 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
         throw new Error(result.error || "Failed to create team member");
       }
 
-      const roleLabel = formData.role === "admin" ? "Admin" : formData.role === "team_lead" ? "Team Lead" : "Technician";
+      const roleLabel = formData.role === "admin" ? "Admin" : formData.role === "team_lead" ? "Team Lead" : formData.role === "viewer" ? "Viewer" : "Technician";
       
-      if (result.invited) {
+      if (result.createdWithPassword) {
+        setInviteStatus(`✓ ${roleLabel} account created for ${formData.email}`);
+        toast.success(`${roleLabel} account created`);
+      } else if (result.invited) {
         setInviteStatus(`✓ ${roleLabel} created and invitation sent to ${formData.email}`);
         toast.success(`Invitation sent to ${formData.email}`);
       } else if (result.error && !result.invitationSent) {
@@ -62,7 +66,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
 
       // Reset form after 2 seconds
       setTimeout(() => {
-        setFormData({ name: "", email: "", phone: "", specialization: "", role: "technician" });
+        setFormData({ name: "", email: "", phone: "", specialization: "", role: "technician", password: "" });
         setInviteStatus(null);
         setOpen(false);
         onTechnicianAdded?.();
@@ -86,7 +90,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
         <DialogHeader>
           <DialogTitle>Add New Team Member</DialogTitle>
           <DialogDescription>
-            Create a new team member profile and send them an invitation email to set their password.
+            Create a team member profile. Leave Password blank to send an invitation, or set a password to create the account immediately.
           </DialogDescription>
         </DialogHeader>
 
@@ -121,6 +125,19 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
               placeholder="john@lenix.com"
               required
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="password">Password (optional)</Label>
+            <Input
+              id="password"
+              type="password"
+              minLength={6}
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              placeholder="Set a password, or leave blank to send an invite"
+            />
+            <p className="text-xs text-muted-foreground">If set, the account is created immediately and the user can log in with this password. Minimum 6 characters.</p>
           </div>
 
           <div className="space-y-2">
@@ -172,17 +189,23 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
                     Admin
                   </span>
                 </SelectItem>
+                <SelectItem value="viewer">
+                  <span className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-gray-500" />
+                    Viewer
+                  </span>
+                </SelectItem>
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Admin: Full system access (1 allowed). Team Lead: Assigns repairs (1 allowed). Technician: Handles repairs.
+              Admin: Full system access. Team Lead: Assigns repairs. Technician: Handles repairs. Viewer: read-only access to all areas except Settings.
             </p>
           </div>
 
           <Alert className="bg-blue-50 border-blue-200 dark:bg-blue-950 dark:border-blue-800">
             <Mail className="h-4 w-4 text-blue-600" />
             <AlertDescription className="text-blue-800 dark:text-blue-200 text-sm">
-              An invitation email will be sent to {formData.email || "[email address]"} with a link to set their password.
+              {formData.password ? `The account will be created immediately for ${formData.email || "[email address]"}.` : `An invitation email will be sent to ${formData.email || "[email address]"} with a link to set their password.`}
             </AlertDescription>
           </Alert>
 
@@ -192,7 +215,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
             </Button>
             <Button type="submit" disabled={loading} className="flex-1">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {loading ? "Sending Invite..." : "Create & Send Invite"}
+              {loading ? "Creating..." : formData.password ? "Create User" : "Create & Send Invite"}
             </Button>
           </div>
         </form>

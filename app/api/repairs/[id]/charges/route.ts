@@ -37,6 +37,12 @@ async function currentUser() {
   return dbUser;
 }
 
+async function currentWriter() {
+  const user = await currentUser();
+  if (user.role === 'viewer') throw new Error('Viewer accounts have read-only access and cannot edit this portal.');
+  return user;
+}
+
 /**
  * Recalculate the complete repair total.
  *
@@ -207,7 +213,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await currentUser();
+    await currentWriter();
 
     const repairId = Number((await params).id);
 
@@ -441,7 +447,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    await currentUser();
+    await currentWriter();
 
     const repairId = Number((await params).id);
 

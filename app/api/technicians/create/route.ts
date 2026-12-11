@@ -85,9 +85,62 @@ export async function POST(req: Request) {
       }, { status: 400 });
     }
 
-    // Create technician record FIRST (before inviting)
-    // userId is intentionally null - will be linked when user verifies email
-    // invitationStatus is 'pending' - will change to 'accepted' when user logs in
+    const requestedPassword = typeof data.password === 'string' ? data.password.trim() : '';
+
+    if (requestedPassword && requestedPassword.length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
+    }
+
+    // Password mode creates the Auth account immediately. The password is never stored in
+    // the application database and is never returned in the response.
+    if (requestedPassword) {
+      if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+        return NextResponse.json({ error: 'SUPABASE_SERVICE_ROLE_KEY is required to create a user with a password.' }, { status: 503 });
+      }
+
+      const adminClient = createAdminClient();
+      const { data: createdAuth, error: createAuthError } = await adminClient.auth.admin.createUser({
+        email: data.email,
+        password: requestedPassword,
+        email_confirm: true,
+        user_metadata: { full_name: data.name, role: data.role || 'technician' },
+      });
+
+      if (createAuthError || !createdAuth.user) {
+        return NextResponse.json({ error: createAuthError?.message || 'Failed to create the authentication account.' }, { status: 400 });
+      }
+
+      try {
+        const [newUser] = await db.insert(users).values({
+          supabaseId: createdAuth.user.id,
+          email: data.email,
+          name: data.name,
+          role: data.role || 'technician',
+        }).returning();
+
+        const newTechnician = await createTechnician({
+          name: data.name, email: data.email, phone: data.phone,
+          specialization: data.specialization || null, role: data.role || 'technician',
+          userId: newUser.id,
+        });
+
+        await db.update(technicians).set({ invitationStatus: 'accepted', updatedAt: new Date() }).where(eq(technicians.id, newTechnician.id));
+
+        return NextResponse.json({
+          message: `${data.role === 'admin' ? 'Admin' : data.role === 'team_lead' ? 'Team Lead' : data.role === 'viewer' ? 'Viewer' : 'Technician'} account created successfully.`,
+          technician: { ...newTechnician, invitationStatus: 'accepted' },
+          createdWithPassword: true,
+          invited: false,
+          invitationSent: false,
+        }, { status: 201 });
+      } catch (creationError: any) {
+        await adminClient.auth.admin.deleteUser(createdAuth.user.id);
+        throw creationError;
+      }
+    }
+
+    // Invitation mode remains the default when no password is supplied.
+    // Create technician record FIRST (before inviting).
     const newTechnician = await createTechnician({
       name: data.name,
       email: data.email,
@@ -151,7 +204,7 @@ export async function POST(req: Request) {
       invitationError = inviteErr.message;
     }
 
-    const roleLabel = data.role === 'admin' ? 'Admin' : data.role === 'team_lead' ? 'Team Lead' : 'Technician';
+    const roleLabel = data.role === 'admin' ? 'Admin' : data.role === 'team_lead' ? 'Team Lead' : data.role === 'viewer' ? 'Viewer' : 'Technician';
 
     if (invitationSent) {
       return NextResponse.json({

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { updateTechnician, deleteTechnician } from '@/features/technicians/services/technician-service';
 import { createClient } from '@/utils/supabase/server';
+import { requireWriteAccess } from "@/lib/auth/permissions";
 
 export async function PATCH(
   req: Request,
@@ -14,6 +15,12 @@ export async function PATCH(
     
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
+    if (writeAccess.current.dbUser?.role !== 'admin') {
+      return NextResponse.json({ error: 'Only admins can edit team members.' }, { status: 403 });
     }
 
     const data = await req.json();
@@ -36,6 +43,12 @@ export async function DELETE(
     
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const writeAccess = await requireWriteAccess();
+    if (writeAccess.response) return writeAccess.response;
+    if (writeAccess.current.dbUser?.role !== 'admin' && writeAccess.current.dbUser?.role !== 'team_lead') {
+      return NextResponse.json({ error: 'You do not have permission to delete team members.' }, { status: 403 });
     }
 
     const deletedTech = await deleteTechnician(techId);

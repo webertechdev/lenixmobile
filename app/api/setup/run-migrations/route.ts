@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { sql } from 'drizzle-orm';
+import { requireWriteAccess } from '@/lib/auth/permissions';
 
 /**
  * This API endpoint runs all necessary database migrations.
@@ -8,6 +9,9 @@ import { sql } from 'drizzle-orm';
  */
 export async function POST(req: Request) {
   try {
+    const access = await requireWriteAccess();
+    if (access.response) return access.response;
+
     if (!db) {
       return NextResponse.json({
         error: 'Database connection not initialized',
