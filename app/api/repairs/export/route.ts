@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import * as XLSX from "xlsx";
 import { db } from "@/lib/db";
 import {
@@ -100,6 +100,20 @@ export async function GET(request: Request) {
 
     const fromValue = searchParams.get("from");
     const toValue = searchParams.get("to");
+    const searchQuery = searchParams.get("q")?.trim() || "";
+    const validStatuses = ["open", "in_progress", "waiting_parts", "swapped", "waiting_swap", "waiting_payment", "quality_check", "completed", "returned", "cancelled"];
+    const statusValue = validStatuses.includes(searchParams.get("status") || "") ? searchParams.get("status") || "" : "";
+    const searchCondition = searchQuery ? or(
+      ilike(repairs.repairNumber, `%${searchQuery}%`), ilike(repairs.imei, `%${searchQuery}%`),
+      ilike(repairs.deviceModel, `%${searchQuery}%`), ilike(repairs.phoneNumber, `%${searchQuery}%`),
+      ilike(repairs.city, `%${searchQuery}%`), ilike(repairs.region, `%${searchQuery}%`),
+      ilike(repairs.complaint, `%${searchQuery}%`), ilike(repairs.faultType, `%${searchQuery}%`),
+      sql`cast(${repairs.repairType} as text) ilike ${`%${searchQuery}%`}`, sql`cast(${repairs.financialService} as text) ilike ${`%${searchQuery}%`}`,
+      sql`cast(${repairs.warrantyStatus} as text) ilike ${`%${searchQuery}%`}`, sql`cast(${repairs.status} as text) ilike ${`%${searchQuery}%`}`,
+      ilike(repairs.solution, `%${searchQuery}%`), ilike(repairs.remarks, `%${searchQuery}%`),
+      ilike(customers.name, `%${searchQuery}%`), ilike(customers.phone, `%${searchQuery}%`), ilike(customers.email, `%${searchQuery}%`),
+      ilike(technicians.name, `%${searchQuery}%`), ilike(technicians.email, `%${searchQuery}%`)
+    ) : undefined;
 
     const fromDate = parseDateStart(fromValue);
     const toDateExclusive = parseDateEndExclusive(toValue);
@@ -130,6 +144,8 @@ export async function GET(request: Request) {
     }
 
     const dateConditions = [];
+    if (searchCondition) dateConditions.push(searchCondition);
+    if (statusValue) dateConditions.push(eq(repairs.status, statusValue as any));
 
     if (fromDate) {
       dateConditions.push(gte(repairs.dateReceived, fromDate));

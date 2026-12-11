@@ -27,6 +27,11 @@ export function ExcelExportDateRange({
       setIsExporting(true);
 
       const params = new URLSearchParams();
+      const currentParams = new URLSearchParams(window.location.search);
+      for (const key of ["q", "status"]) {
+        const value = currentParams.get(key);
+        if (value) params.set(key, value);
+      }
 
       if (from) {
         params.set("from", from);

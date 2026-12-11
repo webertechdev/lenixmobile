@@ -1,12 +1,10 @@
 "use client";
 
-import { FormEvent, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Search, Wrench } from "lucide-react";
+import { Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { TablePagination } from "@/components/common/TablePagination";
@@ -18,12 +16,29 @@ interface RepairsListClientProps {
   repairs: any[];
   technicians: any[];
   searchQuery: string;
+  status: string;
   totalItems: number;
   page: number;
   pageSize: number;
 }
 
-export function RepairsListClient({ repairs, technicians, searchQuery, totalItems, page, pageSize }: RepairsListClientProps) {
+export function RepairsListClient({ repairs, technicians, searchQuery, status, totalItems, page, pageSize }: RepairsListClientProps) {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const updateStatus = (nextStatus: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextStatus) params.set("status", nextStatus);
+    else params.delete("status");
+    params.set("page", "1");
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  const repairHref = (id: number) => {
+    const query = searchParams.toString();
+    return `/repairs/${id}${query ? `?${query}` : ""}`;
+  };
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, string> = {
@@ -48,7 +63,15 @@ export function RepairsListClient({ repairs, technicians, searchQuery, totalItem
           <div className="flex-1">
             <CardTitle>Repairs ({totalItems})</CardTitle>
           </div>
-          <SearchInput value={searchQuery} placeholder="Search repairs, customers, devices..." />
+          <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
+            <SearchInput value={searchQuery} placeholder="Search repairs, customers, devices..." />
+            <select value={status} onChange={(event) => updateStatus(event.target.value)} aria-label="Filter repairs by status" className="h-9 rounded-md border border-input bg-background px-3 text-sm">
+              <option value="">All statuses</option>
+              <option value="open">Open</option><option value="in_progress">In Progress</option><option value="waiting_parts">Waiting Parts</option>
+              <option value="swapped">Swapped</option><option value="waiting_swap">Waiting Swap</option><option value="waiting_payment">Waiting Payment</option>
+              <option value="quality_check">Quality Check</option><option value="completed">Completed</option><option value="returned">Returned</option><option value="cancelled">Cancelled</option>
+            </select>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -75,7 +98,7 @@ export function RepairsListClient({ repairs, technicians, searchQuery, totalItem
                       </TableCell>
                       <TableCell className="font-medium">{row.repair.repairNumber}</TableCell>
                       <TableCell>
-                        <Link href={`/repairs/${row.repair.id}`}>
+                        <Link href={repairHref(row.repair.id)}>
                           <Button variant="outline" size="sm">View</Button>
                         </Link>
                       </TableCell>
@@ -105,7 +128,7 @@ export function RepairsListClient({ repairs, technicians, searchQuery, totalItem
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end items-center gap-1">
-                          <Link href={`/repairs/${row.repair.id}`}>
+                          <Link href={repairHref(row.repair.id)}>
                             <Button variant="ghost" size="sm">
                               View
                             </Button>

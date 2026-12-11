@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
 import { repairs, customers, technicians, repairParts, inventory } from '@/drizzle/schema';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,9 +15,28 @@ import { RepairActions } from '@/features/repairs/components/RepairActions';
 import { StatusUpdateActions } from '@/features/repairs/components/StatusUpdateActions';
 import { RepairCharges } from '@/features/repairs/components/RepairCharges';
 
-export default async function RepairDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function RepairDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }> }) {
   const { id } = await params;
   const repairId = parseInt(id);
+  const listParams = await searchParams;
+  const searchQuery = listParams.q?.trim() || "";
+  const validStatuses = ["open", "in_progress", "waiting_parts", "swapped", "waiting_swap", "waiting_payment", "quality_check", "completed", "returned", "cancelled"];
+  const activeStatus = validStatuses.includes(listParams.status || "") ? listParams.status || "" : "";
+  const searchCondition = searchQuery ? or(
+    ilike(repairs.repairNumber, `%${searchQuery}%`), ilike(repairs.imei, `%${searchQuery}%`), ilike(repairs.deviceModel, `%${searchQuery}%`),
+    ilike(repairs.phoneNumber, `%${searchQuery}%`), ilike(repairs.city, `%${searchQuery}%`), ilike(repairs.region, `%${searchQuery}%`),
+    ilike(repairs.complaint, `%${searchQuery}%`), ilike(repairs.faultType, `%${searchQuery}%`),
+    sql`cast(${repairs.repairType} as text) ilike ${`%${searchQuery}%`}`, sql`cast(${repairs.financialService} as text) ilike ${`%${searchQuery}%`}`,
+    sql`cast(${repairs.warrantyStatus} as text) ilike ${`%${searchQuery}%`}`, sql`cast(${repairs.status} as text) ilike ${`%${searchQuery}%`}`,
+    ilike(repairs.solution, `%${searchQuery}%`), ilike(repairs.remarks, `%${searchQuery}%`),
+    ilike(customers.name, `%${searchQuery}%`), ilike(customers.phone, `%${searchQuery}%`), ilike(customers.email, `%${searchQuery}%`),
+    ilike(technicians.name, `%${searchQuery}%`), ilike(technicians.email, `%${searchQuery}%`)
+  ) : undefined;
+  const statusCondition = activeStatus ? eq(repairs.status, activeStatus as any) : undefined;
+  const navigationCondition = statusCondition ? (searchCondition ? and(searchCondition, statusCondition) : statusCondition) : searchCondition;
+  const navigationQuery = new URLSearchParams();
+  for (const key of ["q", "status", "page", "pageSize"] as const) { if (listParams[key]) navigationQuery.set(key, listParams[key]!); }
+  const navigationSuffix = navigationQuery.toString() ? `?${navigationQuery.toString()}` : "";
   
   const result = await db.select({
     repair: repairs,
@@ -34,6 +53,7 @@ export default async function RepairDetailPage({ params }: { params: Promise<{ i
   const repairIds = await db
     .select({ id: repairs.id })
     .from(repairs)
+    .where(navigationCondition)
     .orderBy(desc(repairs.createdAt), desc(repairs.id));
   const currentIndex = repairIds.findIndex((repair: { id: number }) => repair.id === repairId);
   const previousRepairId = currentIndex > 0 ? repairIds[currentIndex - 1].id : null;
@@ -65,7 +85,7 @@ export default async function RepairDetailPage({ params }: { params: Promise<{ i
     <div className="max-w-5xl mx-auto p-4 md:p-6 space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div className="flex items-center gap-4">
-          <Link href="/repairs">
+          <Link href={`/repairs${navigationSuffix}`}>
             <Button variant="ghost" size="icon"><ArrowLeft /></Button>
           </Link>
           <h1 className="text-3xl font-bold">{repairData.repairNumber}</h1>
@@ -74,7 +94,7 @@ export default async function RepairDetailPage({ params }: { params: Promise<{ i
         <div className="flex gap-2">
           <div className="flex items-center gap-1 mr-2">
             {previousRepairId ? (
-              <Link href={`/repairs/${previousRepairId}`}>
+              <Link href={`/repairs/${previousRepairId}${navigationSuffix}`}>
                 <Button variant="outline" size="sm">
                   <ChevronLeft className="mr-1 h-4 w-4" />
                   Previous
@@ -87,7 +107,7 @@ export default async function RepairDetailPage({ params }: { params: Promise<{ i
               </Button>
             )}
             {nextRepairId ? (
-              <Link href={`/repairs/${nextRepairId}`}>
+              <Link href={`/repairs/${nextRepairId}${navigationSuffix}`}>
                 <Button variant="outline" size="sm">
                   Next
                   <ChevronRight className="ml-1 h-4 w-4" />

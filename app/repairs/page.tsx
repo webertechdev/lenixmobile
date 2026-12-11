@@ -8,7 +8,7 @@ import {
   technicians,
   repairServices,
 } from '@/drizzle/schema';
-import { count, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -17,19 +17,21 @@ import { Plus, Database, UserCheck, Users, Wrench, CheckCircle, RotateCcw, XCirc
 import Link from 'next/link';
 import { CSVImporter } from '@/features/repairs/components/CSVImporter';
 import { RepairsListClient } from '@/features/repairs/components/RepairsListClient';
+import { StatusFilterCards } from '@/app/repairs/components/StatusFilterCards';
 import { RefreshButton } from '@/components/common/RefreshButton';
 import { ExcelExportButton } from '@/components/common/ExcelExportButton';
 
 export default async function RepairsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; pageSize?: string; q?: string }>;
+  searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }>;
 }) {
   let allRepairs: any[] = [];
   let exportRepairs: any[] = [];
   let error: string | null = null;
   let allTechnicians: any[] = [];
   let totalItems = 0;
+  let allStatusTotal = 0;
   let statusCounts: Record<string, number> = {};
   const params = await searchParams;
   const pageSizeOptions = [5, 50, 100];
@@ -38,6 +40,8 @@ export default async function RepairsPage({
   const requestedPage = Number(params.page);
   const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const searchQuery = params.q?.trim() || '';
+  const validStatuses = ['open', 'in_progress', 'waiting_parts', 'swapped', 'waiting_swap', 'waiting_payment', 'quality_check', 'completed', 'returned', 'cancelled'];
+  const activeStatus = validStatuses.includes(params.status || '') ? params.status || '' : '';
   const searchCondition = searchQuery
     ? or(
         ilike(repairs.repairNumber, `%${searchQuery}%`),
@@ -61,6 +65,8 @@ export default async function RepairsPage({
         ilike(technicians.email, `%${searchQuery}%`),
       )
     : undefined;
+  const statusCondition = activeStatus ? eq(repairs.status, activeStatus as any) : undefined;
+  const filteredCondition = statusCondition ? (searchCondition ? and(searchCondition, statusCondition) : statusCondition) : searchCondition;
 
   try {
     if (!db) {
@@ -71,7 +77,8 @@ export default async function RepairsPage({
       .leftJoin(customers, eq(repairs.customerId, customers.id))
       .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
       .where(searchCondition);
-    totalItems = Number(totalRows[0]?.count || 0);
+    allStatusTotal = Number(totalRows[0]?.count || 0);
+    totalItems = allStatusTotal;
     const statusRows = await db.select({
       status: repairs.status,
       count: count(),
@@ -84,6 +91,12 @@ export default async function RepairsPage({
     statusCounts = Object.fromEntries(
       statusRows.map((row: { status: string; count: number | string }) => [row.status, Number(row.count)])
     );
+    const filteredRows = await db.select({ count: count() })
+      .from(repairs)
+      .leftJoin(customers, eq(repairs.customerId, customers.id))
+      .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
+      .where(filteredCondition);
+    totalItems = Number(filteredRows[0]?.count || 0);
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const safePage = Math.min(page, totalPages);
     const offset = (safePage - 1) * pageSize;
@@ -100,7 +113,7 @@ export default async function RepairsPage({
     .from(repairs)
     .leftJoin(customers, eq(repairs.customerId, customers.id))
     .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
-    .where(searchCondition)
+    .where(filteredCondition)
     .orderBy(desc(repairs.createdAt))
   ;
 
@@ -191,119 +204,7 @@ Phone: row.repair.phoneNumber,
         </div>
       </div>
 
-      {/* Status Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-950">
-              <Database className="h-4 w-4 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.open || 0}</p>
-              <p className="text-xs text-muted-foreground">Open</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-yellow-100 dark:bg-yellow-950">
-              <Wrench className="h-4 w-4 text-yellow-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.in_progress || 0}</p>
-              <p className="text-xs text-muted-foreground">In Progress</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-950">
-              <Users className="h-4 w-4 text-orange-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.waiting_parts || 0}</p>
-              <p className="text-xs text-muted-foreground">Waiting Parts</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-green-100 dark:bg-green-950">
-              <UserCheck className="h-4 w-4 text-green-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.completed || 0}</p>
-              <p className="text-xs text-muted-foreground">Completed</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-cyan-100 dark:bg-cyan-950">
-              <ArrowLeftRight className="h-4 w-4 text-cyan-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.swapped || 0}</p>
-              <p className="text-xs text-muted-foreground">Swapped</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-indigo-100 dark:bg-indigo-950">
-              <PackageOpen className="h-4 w-4 text-indigo-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.waiting_swap || 0}</p>
-              <p className="text-xs text-muted-foreground">Waiting Swap</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-amber-100 dark:bg-amber-950">
-              <CreditCard className="h-4 w-4 text-amber-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.waiting_payment || 0}</p>
-              <p className="text-xs text-muted-foreground">Waiting Payment</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-950">
-              <CheckCircle className="h-4 w-4 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.quality_check || 0}</p>
-              <p className="text-xs text-muted-foreground">Quality Check</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-950">
-              <RotateCcw className="h-4 w-4 text-gray-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.returned || 0}</p>
-              <p className="text-xs text-muted-foreground">Returned</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-3">
-            <div className="p-2 rounded-lg bg-red-100 dark:bg-red-950">
-              <XCircle className="h-4 w-4 text-red-600" />
-            </div>
-            <div>
-              <p className="text-xl font-bold">{statusCounts.cancelled || 0}</p>
-              <p className="text-xs text-muted-foreground">Cancelled</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <StatusFilterCards counts={statusCounts} totalCount={allStatusTotal} activeStatus={activeStatus} />
 
       {error && (
         <Alert className="bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800">
@@ -320,6 +221,7 @@ Phone: row.repair.phoneNumber,
             repairs={allRepairs}
             technicians={allTechnicians}
             searchQuery={searchQuery}
+            status={activeStatus}
             totalItems={totalItems}
             page={Math.min(page, Math.max(1, Math.ceil(totalItems / pageSize)))}
             pageSize={pageSize}
