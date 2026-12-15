@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
-import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
+import { Loader2, ArrowLeft, Upload, X, Search } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
 import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, SOLUTION_OPTIONS, OTHER_SOLUTION, DEFAULT_CITIES, DEFAULT_FAULT_TYPES, DEFAULT_AFTERSALES_HANDLERS } from '@/features/repairs/constants';
 
@@ -66,7 +66,7 @@ export default function NewRepairPage() {
   const [otherRepairIssues, setOtherRepairIssues] = useState([...OTHER_REPAIR_ISSUES]);
   const [solutionOptions, setSolutionOptions] = useState([...SOLUTION_OPTIONS]);
   const [existingRepair, setExistingRepair] = useState<any>(null);
-  const [duplicateDecision, setDuplicateDecision] = useState<'merge' | 'new' | null>(null);
+  const [imeiLookupStatus, setImeiLookupStatus] = useState<'idle' | 'not_found' | 'completed'>('idle');
   const [checkingImei, setCheckingImei] = useState(false);
 
   const checkImei = async () => {
@@ -79,7 +79,7 @@ export default function NewRepairPage() {
       if (!response.ok) throw new Error(data.error || 'Unable to check IMEI');
       if (!data.repair) {
         setExistingRepair(null);
-        setDuplicateDecision(null);
+        setImeiLookupStatus('not_found');
         return;
       }
       setExistingRepair(data.repair);
@@ -87,8 +87,18 @@ export default function NewRepairPage() {
         toast.error(`This device has an active repair (${data.repair.repairNumber}). Opening it now.`);
         router.push(`/repairs/${data.repair.id}`);
       } else {
-        setDuplicateDecision(null);
-        toast.warning(`A completed repair already exists for this IMEI: ${data.repair.repairNumber}. Choose how to continue.`);
+        setImeiLookupStatus('completed');
+        setCities((current) => current.some((city) => city.value === data.repair.city) ? current : [...current, { value: data.repair.city, region: data.repair.region || `${data.repair.city} S.C` }]);
+        setFormData((current) => ({
+          ...current,
+          customerId: data.repair.customerId ? String(data.repair.customerId) : current.customerId,
+          customerName: data.repair.customerName || current.customerName,
+          phoneNumber: data.repair.phoneNumber || current.phoneNumber,
+          city: data.repair.city || current.city,
+          region: data.repair.region || current.region,
+          customerType: data.repair.customerType || current.customerType,
+        }));
+        toast.success(`This will be repair ${Number(data.repair.repairSequence || 1) + 1} for this phone. Customer details were copied.`);
       }
     } catch (error: any) {
       toast.error(error.message || 'Unable to check IMEI');
@@ -155,8 +165,8 @@ export default function NewRepairPage() {
       toast.error('Please enter the payment confirmation message');
       return;
     }
-    if (existingRepair?.status === 'completed' && !duplicateDecision) {
-      toast.error('Choose Merge History or Create New Job for the completed repair first');
+    if (imeiLookupStatus === 'idle') {
+      toast.error('Search the IMEI first before recording this repair');
       return;
     }
     setLoading(true);
@@ -175,7 +185,7 @@ export default function NewRepairPage() {
         solution: formData.solution === OTHER_SOLUTION ? formData.solutionOtherDetails.trim() : formData.solution,
         paid: formData.warrantyStatus === 'out_of_warranty' ? formData.paid : false,
         paymentConfirmation: formData.warrantyStatus === 'out_of_warranty' && formData.paid ? formData.paymentConfirmation.trim() : null,
-        previousRepairId: existingRepair?.status === 'completed' && duplicateDecision === 'merge' ? existingRepair.id : null,
+        previousRepairId: existingRepair?.status === 'completed' ? existingRepair.id : null,
       };
       const response = await fetch('/api/repairs', {
         method: 'POST',
@@ -353,25 +363,18 @@ export default function NewRepairPage() {
                 <Input 
                   id="imei" 
                   value={formData.imei} 
-                  onChange={(e) => { setFormData({ ...formData, imei: e.target.value }); setExistingRepair(null); setDuplicateDecision(null); }}
-                  onBlur={checkImei}
+                  onChange={(e) => { setFormData({ ...formData, imei: e.target.value }); setExistingRepair(null); setImeiLookupStatus('idle'); }}
                   placeholder="15-digit IMEI"
                   required
                 />
+                <Button type="button" variant="outline" size="icon" onClick={checkImei} disabled={checkingImei || !formData.imei.trim()} aria-label="Search IMEI" title="Search IMEI">{checkingImei ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}</Button>
                 <QRScanner onScan={(text) => setFormData({ ...formData, imei: text })} />
               </div>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={checkImei} disabled={checkingImei || !formData.imei.trim()}>{checkingImei && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Check existing repairs</Button>
-                {existingRepair?.status === 'completed' && <span className="text-sm text-amber-700">Completed repair found</span>}
-              </div>
-              {existingRepair?.status === 'completed' && <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-                <p className="font-semibold">Existing completed repair: {existingRepair.repairNumber}</p>
-                <p className="mt-1">A completed repair exists for this IMEI. Decide whether this is a continuation of the repair history or a separate job.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant={duplicateDecision === 'merge' ? 'default' : 'outline'} onClick={() => setDuplicateDecision('merge')}>Merge History</Button>
-                  <Button type="button" size="sm" variant={duplicateDecision === 'new' ? 'default' : 'outline'} onClick={() => setDuplicateDecision('new')}>Create New Job</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => router.push(`/repairs/${existingRepair.id}`)}>View Previous Repair</Button>
-                </div>
+              {imeiLookupStatus === 'not_found' && <p className="text-sm text-green-700">No existing repair found. This IMEI is available for a new repair job.</p>}
+              {imeiLookupStatus === 'completed' && existingRepair && <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-semibold">Second repair for this phone</p>
+                <p className="mt-1">Previous completed repair: {existingRepair.repairNumber}. Customer details have been autofilled. Enter the new repair complaint, fault category, solution, and other repair details below.</p>
+                <Button type="button" size="sm" variant="ghost" className="mt-2 px-0" onClick={() => router.push(`/repairs/${existingRepair.id}`)}>View previous repair</Button>
               </div>}
             </div>
 

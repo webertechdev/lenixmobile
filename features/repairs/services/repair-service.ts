@@ -35,7 +35,7 @@ export async function createRepair(data: any, userId: number | null) {
     .select()
     .from(repairs)
     .where(eq(repairs.imei, imei))
-    .orderBy(desc(repairs.createdAt), desc(repairs.id))
+    .orderBy(desc(sql`CASE WHEN ${repairs.status} <> 'completed' THEN 1 ELSE 0 END`), desc(repairs.createdAt), desc(repairs.id))
     .limit(1) : [];
 
   if (existingRepair && existingRepair.status !== 'completed') {
