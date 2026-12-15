@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { QrCode, Upload } from "lucide-react";
+import { Camera, QrCode, Upload } from "lucide-react";
 
 interface QRScannerProps {
   onScan: (decodedText: string) => void;
@@ -162,10 +162,9 @@ export function QRScanner({ onScan }: QRScannerProps) {
     };
   }, [isOpen, readerId, selectedCamera]);
 
-  const handleFileScan = async (file: File | undefined) => {
-    if (!file) return;
+  const decodeImageFile = async (file: File) => {
     setIsStarting(true);
-    setStatus("Reading the selected image as an IMEI barcode…");
+    setStatus("Reading the captured IMEI barcode…");
     let fileScanner: any = null;
     try {
       const activeScanner = scannerRef.current;
@@ -203,6 +202,37 @@ export function QRScanner({ onScan }: QRScannerProps) {
     }
   };
 
+  const handleFileScan = async (file: File | undefined) => {
+    if (file) await decodeImageFile(file);
+  };
+
+  const handleCapture = async () => {
+    if (isStarting) return;
+    const reader = document.getElementById(readerId);
+    const video = reader?.querySelector("video") as HTMLVideoElement | null;
+    if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+      setStatus("Camera is not ready yet. Wait for the preview, then try Capture & Read again.");
+      return;
+    }
+
+    setStatus("Capturing the current camera frame…");
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      setStatus("Could not capture the camera frame. Please use Scan an image instead.");
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.95));
+    if (!blob) {
+      setStatus("Could not capture the camera frame. Please try again.");
+      return;
+    }
+    await decodeImageFile(new File([blob], "imei-camera-capture.jpg", { type: "image/jpeg" }));
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <Button
@@ -225,6 +255,10 @@ export function QRScanner({ onScan }: QRScannerProps) {
         <div className="space-y-3">
           <div id={readerId} className="min-h-[220px] w-full overflow-hidden rounded-md border bg-black" />
           <p className="text-sm text-muted-foreground">{isStarting ? "Please wait…" : status}</p>
+          <Button type="button" className="w-full" disabled={isStarting} onClick={() => void handleCapture()}>
+            <Camera className="mr-2 h-4 w-4" />
+            Capture &amp; Read IMEI
+          </Button>
           {cameras.length > 1 && (
             <label className="block space-y-1 text-sm">
               <span>Camera</span>
