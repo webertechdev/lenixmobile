@@ -4,9 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Wrench } from "lucide-react";
+import { Loader2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { TablePagination } from "@/components/common/TablePagination";
 import { SearchInput } from "@/components/common/SearchInput";
 import { RepairActions } from "./RepairActions";
@@ -26,6 +27,11 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
+  const [isNavigating, setIsNavigating] = useState(false);
+
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [page, pageSize, searchQuery, status]);
 
   const updateStatus = (nextStatus: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -74,7 +80,15 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
           </div>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto" aria-busy={isNavigating}>
+            {isNavigating && (
+              <div className="absolute inset-0 z-10 flex min-h-[360px] items-start justify-center bg-background/75 pt-24 backdrop-blur-[1px]">
+                <div className="flex items-center gap-2 rounded-md border bg-background px-4 py-3 text-sm font-medium shadow-sm">
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  Loading repairs...
+                </div>
+              </div>
+            )}
             <Table>
               <TableHeader>
                 <TableRow>
@@ -149,7 +163,12 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
               </TableBody>
             </Table>
           </div>
-          <TablePagination page={page} pageSize={pageSize} totalItems={totalItems} />
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={totalItems}
+            onNavigationStart={() => setIsNavigating(true)}
+          />
         </CardContent>
       </Card>
     </div>

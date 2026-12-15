@@ -1,34 +1,46 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 type TablePaginationProps = {
   page: number;
   pageSize: number;
   totalItems: number;
+  onNavigationStart?: () => void;
 };
 
 export function TablePagination({
   page,
   pageSize,
   totalItems,
+  onNavigationStart,
 }: TablePaginationProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
   const canGoPrevious = page > 1;
   const canGoNext = page < totalPages;
 
+  useEffect(() => {
+    setIsNavigating(false);
+  }, [page, pageSize]);
+
   const updatePagination = (newPage: number, newPageSize: number) => {
+    if (isNavigating) return;
+
     const params = new URLSearchParams(searchParams.toString());
 
     params.set("page", String(newPage));
     params.set("pageSize", String(newPageSize));
 
+    setIsNavigating(true);
+    onNavigationStart?.();
     router.push(`${pathname}?${params.toString()}`);
   };
 
@@ -39,6 +51,7 @@ export function TablePagination({
 
         <select
           value={pageSize}
+          disabled={isNavigating}
           onChange={(event) => {
             updatePagination(1, Number(event.target.value));
           }}
@@ -57,11 +70,11 @@ export function TablePagination({
         <button
           type="button"
           onClick={() => updatePagination(page - 1, pageSize)}
-          disabled={!canGoPrevious}
+          disabled={!canGoPrevious || isNavigating}
           className="inline-flex h-9 items-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
         >
-          <ChevronLeft className="h-4 w-4" />
-          Previous
+          {isNavigating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronLeft className="h-4 w-4" />}
+          {isNavigating ? "Loading..." : "Previous"}
         </button>
 
         <span className="min-w-[110px] text-center text-sm text-muted-foreground">
@@ -71,11 +84,11 @@ export function TablePagination({
         <button
           type="button"
           onClick={() => updatePagination(page + 1, pageSize)}
-          disabled={!canGoNext}
+          disabled={!canGoNext || isNavigating}
           className="inline-flex h-9 items-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
         >
-          Next
-          <ChevronRight className="h-4 w-4" />
+          {isNavigating ? "Loading..." : "Next"}
+          {isNavigating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronRight className="h-4 w-4" />}
         </button>
       </div>
     </div>

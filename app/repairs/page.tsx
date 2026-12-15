@@ -27,7 +27,6 @@ export default async function RepairsPage({
   searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }>;
 }) {
   let allRepairs: any[] = [];
-  let exportRepairs: any[] = [];
   let error: string | null = null;
   let allTechnicians: any[] = [];
   let totalItems = 0;
@@ -118,8 +117,6 @@ export default async function RepairsPage({
   ;
 
     allRepairs = await repairQuery.limit(pageSize).offset(offset);
-    exportRepairs = await repairQuery;
-
     // Fetch all technicians for assignment dropdown
     allTechnicians = await db.select().from(technicians).where(eq(technicians.isActive, true));
   } catch (e: any) {
@@ -127,26 +124,6 @@ export default async function RepairsPage({
     error = e.message || "Failed to load repairs";
   }
 
-
-  console.log("Repairs export count:", exportRepairs.length);
-  const splitForExcel = (value: unknown, chunkSize = 30000) => {
-  const text = String(value ?? "");
-
-  if (text.length <= chunkSize) {
-    return { "": text };
-  }
-
-  const chunks: Record<string, string> = {};
-
-  for (let i = 0; i < text.length; i += chunkSize) {
-    const partNumber = i / chunkSize + 1;
-    chunks[partNumber === 1 ? "" : ` (${partNumber})`] = text.slice(
-      i,
-      i + chunkSize,
-    );
-  }
-  return chunks;
-};
   return (
     <div className="p-4 md:p-8 space-y-6">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -157,39 +134,9 @@ export default async function RepairsPage({
         <div className="flex gap-2 w-full md:w-auto">
           <div className="flex gap-2">
 
-<ExcelExportDateRange />
+            <ExcelExportDateRange />
             <ExcelExportButton
-              data={exportRepairs.map((row) => ({
-  "Repair #": row.repair.repairNumber,
-  "Date Received": row.repair.dateReceived
-    ? new Date(row.repair.dateReceived).toLocaleDateString()
-    : "",
-  "Date Completed": row.repair.dateCompleted
-    ? new Date(row.repair.dateCompleted).toLocaleDateString()
-    : "",
-  Customer: row.customerName || "N/A",
-"Customer Phone": row.repair.phoneNumber,
-"Customer Email": row.customerEmail || "",
-"Customer City": row.customerCity || "",
-"Customer Region": row.customerRegion || "",
-Phone: row.repair.phoneNumber,
-  "Device Model": row.repair.deviceModel,
-  IMEI: row.repair.imei,
-  City: row.repair.city || "",
-  Region: row.repair.region || "",
-  "Fault Type": row.repair.faultType || "",
-  "Repair Type": row.repair.repairType || "",
-  "Financial Service": row.repair.financialService || "",
-  "Warranty Status": row.repair.warrantyStatus || "",
-  Status: row.repair.status
-    ? row.repair.status.toUpperCase().replace("_", " ")
-    : "",
-  Technician: row.technicianName || "Unassigned",
-  Complaint: row.repair.complaint || "",
-  Solution: row.repair.solution || "",
-  Cost: row.repair.cost || "",
-  Remarks: row.repair.remarks || "",
-}))}
+              endpoint="/api/repairs/export"
               filename="repairs"
               sheetName="Repairs"
             />
