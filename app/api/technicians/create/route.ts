@@ -46,6 +46,8 @@ export async function POST(req: Request) {
       }, { status: 400 });
     }
 
+    data.email = String(data.email).trim().toLowerCase();
+
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(data.email)) {
@@ -140,6 +142,12 @@ export async function POST(req: Request) {
     }
 
     // Invitation mode remains the default when no password is supplied.
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json({
+        error: 'Invitations are not configured. Add SUPABASE_SERVICE_ROLE_KEY in the server environment before sending invites.',
+      }, { status: 503 });
+    }
+
     // Create technician record FIRST (before inviting).
     const newTechnician = await createTechnician({
       name: data.name,

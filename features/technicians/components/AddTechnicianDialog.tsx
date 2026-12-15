@@ -116,7 +116,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="email">Email Address * (Invitation will be sent here)</Label>
+            <Label htmlFor="email">Email Address * {formData.password ? "(Sign-in email)" : "(Invitation will be sent here)"}</Label>
             <Input
               id="email"
               type="email"

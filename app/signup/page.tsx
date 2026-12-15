@@ -34,7 +34,11 @@ export default function SignupPage() {
         throw new Error(data.error || 'Failed to create account')
       }
 
-      toast.success('Account created! Please sign in.')
+      toast.success(
+        data.requiresEmailConfirmation
+          ? 'Account created. Check your email to confirm it, then sign in.'
+          : 'Account created! Please sign in.',
+      )
       router.push('/login')
     } catch (err: any) {
       toast.error(err.message || 'An unexpected error occurred')

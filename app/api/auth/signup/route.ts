@@ -12,11 +12,20 @@ export async function POST(req: Request) {
       );
     }
 
+    if (String(password).length < 6) {
+      return NextResponse.json({ error: 'Password must be at least 6 characters.' }, { status: 400 });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return NextResponse.json({ error: 'Please enter a valid email address.' }, { status: 400 });
+    }
+
     const supabase = await createClient();
 
     // Use standard signUp which works with publishable key
     const { data, error } = await supabase.auth.signUp({
-      email,
+      email: normalizedEmail,
       password,
       options: {
         data: {
@@ -32,10 +41,17 @@ export async function POST(req: Request) {
       );
     }
 
+    if (data.user?.identities?.length === 0) {
+      return NextResponse.json({ error: 'An account with this email already exists. Please sign in.' }, { status: 409 });
+    }
+
     return NextResponse.json({
-      message: 'User created successfully. Please log in to continue.',
+      message: data.session
+        ? 'Account created successfully. You can continue to the dashboard.'
+        : 'Account created successfully. Check your email to confirm your account before signing in.',
       user: data.user,
-      hint: 'The first user to log in will be automatically assigned the Admin role.',
+      requiresEmailConfirmation: !data.session,
+      hint: 'Your role is synchronized on first sign-in. The first user is Admin; later self-signups are Viewer accounts.',
     });
   } catch (error: any) {
     console.error('Error creating user:', error);
