@@ -46,7 +46,7 @@ export async function createRepair(data: any, userId: number | null) {
   }
 
   // Remove customerName from data before inserting into repairs table
-  const { customerName, aftersalesHandlerDetails, ...repairData } = data;
+  const { customerName, aftersalesHandlerDetails, otherRepairIssue, otherRepairIssueDetails, ...repairData } = data;
 
   if (!customerId) {
     throw new Error("Customer is required. Please provide a Customer Name or select an existing customer.");
@@ -77,6 +77,8 @@ export async function updateRepair(id: number, data: any, userId: number) {
     updatedAt: _updatedAt,
     customerName,
     aftersalesHandlerDetails,
+    otherRepairIssue,
+    otherRepairIssueDetails,
     customer,
     technician,
     ...updateData

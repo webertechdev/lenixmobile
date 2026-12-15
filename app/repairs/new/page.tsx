@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
+import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX } from '@/features/repairs/constants';
 
 const AFTERSALES_HANDLERS = [
   'KELVIN OLOO',
@@ -42,6 +43,8 @@ export default function NewRepairPage() {
     city: '',
     region: '',
     complaint: '',
+    otherRepairIssue: '',
+    otherRepairIssueDetails: '',
     faultType: '',
     repairType: 'hardware',
     financialService: 'cash',
@@ -88,6 +91,14 @@ export default function NewRepairPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.complaint) {
+      toast.error('Please select a complaint');
+      return;
+    }
+    if (formData.complaint === 'Other Repairs' && (!formData.otherRepairIssue.trim() || (formData.otherRepairIssue === 'Other' && !formData.otherRepairIssueDetails.trim()))) {
+      toast.error('Please select or enter the specific Other Repairs issue');
+      return;
+    }
     if (!formData.aftersalesHandler || (formData.aftersalesHandler === 'other' && !formData.aftersalesHandlerDetails.trim())) {
       toast.error('Please select an Onfon aftersale handler');
       return;
@@ -98,6 +109,9 @@ export default function NewRepairPage() {
       const payload = {
         ...formData,
         customerType: formData.customerType || null,
+        complaint: formData.complaint === 'Other Repairs'
+          ? `${OTHER_REPAIR_PREFIX}${formData.otherRepairIssue === 'Other' ? formData.otherRepairIssueDetails.trim() : formData.otherRepairIssue.trim()}`
+          : formData.complaint,
         aftersalesHandler: formData.aftersalesHandler === 'other' ? formData.aftersalesHandlerDetails.trim() : formData.aftersalesHandler,
       };
       const response = await fetch('/api/repairs', {
@@ -395,14 +409,27 @@ export default function NewRepairPage() {
             {/* Complaint & Solution */}
             <div className="md:col-span-2 space-y-2">
               <Label htmlFor="complaint">Customer Complaint *</Label>
-              <Textarea 
-                id="complaint" 
-                value={formData.complaint} 
-                onChange={(e) => setFormData({ ...formData, complaint: e.target.value })}
-                required
-                placeholder="Describe the issue..."
-                rows={3}
-              />
+              <Select value={formData.complaint || 'unselected'} onValueChange={(value) => setFormData({ ...formData, complaint: value === 'unselected' ? '' : value, otherRepairIssue: value === 'Other Repairs' ? formData.otherRepairIssue : '', otherRepairIssueDetails: value === 'Other Repairs' ? formData.otherRepairIssueDetails : '' })}>
+                <SelectTrigger id="complaint"><SelectValue placeholder="Select complaint" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unselected">Select complaint</SelectItem>
+                  {COMPLAINT_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {formData.complaint === 'Other Repairs' && (
+                <div className="space-y-2 pt-2">
+                  <Label htmlFor="otherRepairIssue">Specific Other Repairs Issue *</Label>
+                  <Select value={formData.otherRepairIssue || 'unselected'} onValueChange={(value) => setFormData({ ...formData, otherRepairIssue: value === 'unselected' ? '' : value })}>
+                    <SelectTrigger id="otherRepairIssue"><SelectValue placeholder="Select specific issue" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="unselected">Select specific issue</SelectItem>
+                      {OTHER_REPAIR_ISSUES.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                      <SelectItem value="Other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {formData.otherRepairIssue === 'Other' && <Input value={formData.otherRepairIssueDetails} placeholder="Specify the other repair issue" onChange={(event) => setFormData({ ...formData, otherRepairIssueDetails: event.target.value })} required />}
+                </div>
+              )}
             </div>
 
             <div className="md:col-span-2 space-y-2">
