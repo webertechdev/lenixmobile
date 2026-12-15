@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
-import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, splitComplaint, SOLUTION_OPTIONS, OTHER_SOLUTION } from '@/features/repairs/constants';
+import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, splitComplaint, SOLUTION_OPTIONS, OTHER_SOLUTION, DEFAULT_CITIES, DEFAULT_FAULT_TYPES } from '@/features/repairs/constants';
 
 export default function EditRepairPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -30,14 +30,16 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
     imei: '',
     phoneNumber: '',
     city: '',
+    cityOther: '',
     region: '',
     complaint: '',
     otherRepairIssue: '',
     otherRepairIssueDetails: '',
     faultType: '',
-    repairType: 'hardware',
-    financialService: 'cash',
-    warrantyStatus: 'out_of_warranty',
+    faultTypeOther: '',
+    repairType: 'software',
+    financialService: 'loan',
+    warrantyStatus: 'in_warranty',
     dateReceived: '',
     dateCompleted: '',
     solution: '',
@@ -59,8 +61,26 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
     photoRepair: '',
     photoFinalQA: '',
   });
+  const [cities, setCities] = useState([...DEFAULT_CITIES]);
+  const [faultTypes, setFaultTypes] = useState([...DEFAULT_FAULT_TYPES]);
+  const [complaintOptions, setComplaintOptions] = useState([...COMPLAINT_OPTIONS]);
+  const [otherRepairIssues, setOtherRepairIssues] = useState([...OTHER_REPAIR_ISSUES]);
+  const [solutionOptions, setSolutionOptions] = useState([...SOLUTION_OPTIONS]);
 
   useEffect(() => {
+    fetch('/api/settings/constants').then((res) => res.json()).then((data) => {
+      if (!Array.isArray(data)) return;
+      const dynamicCities = data.filter((item: any) => item.category === 'city').map((item: any) => ({ value: item.value, region: item.metadata?.region || `${item.value} S.C` }));
+      const dynamicFaultTypes = data.filter((item: any) => item.category === 'fault_type').map((item: any) => item.value);
+      const dynamicComplaints = data.filter((item: any) => item.category === 'complaint').map((item: any) => item.value);
+      const dynamicIssues = data.filter((item: any) => item.category === 'other_repair_issue').map((item: any) => item.value);
+      const dynamicSolutions = data.filter((item: any) => item.category === 'solution').map((item: any) => item.value);
+      if (dynamicCities.length) setCities(dynamicCities);
+      if (dynamicFaultTypes.length) setFaultTypes(dynamicFaultTypes);
+      if (dynamicComplaints.length) setComplaintOptions(dynamicComplaints);
+      if (dynamicIssues.length) setOtherRepairIssues(dynamicIssues);
+      if (dynamicSolutions.length) setSolutionOptions(dynamicSolutions);
+    }).catch(() => undefined);
     // Fetch technicians
     fetch('/api/technicians')
       .then(res => res.json())
@@ -90,12 +110,14 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   deviceModel: data.deviceModel || "",
   imei: data.imei || "",
   phoneNumber: data.phoneNumber || "",
-  city: data.city || "",
+  city: DEFAULT_CITIES.some((city) => city.value === data.city) ? data.city : data.city ? "Other" : "",
+  cityOther: DEFAULT_CITIES.some((city) => city.value === data.city) ? "" : data.city || "",
   region: data.region || "",
   complaint: parsedComplaint.category || "",
   otherRepairIssue: parsedComplaint.category === 'Other Repairs' && isKnownOtherIssue ? parsedComplaint.otherIssue : parsedComplaint.category === 'Other Repairs' ? 'Other' : '',
   otherRepairIssueDetails: parsedComplaint.category === 'Other Repairs' && !isKnownOtherIssue ? parsedComplaint.otherIssue : "",
-  faultType: data.faultType || "",
+  faultType: DEFAULT_FAULT_TYPES.includes(data.faultType) ? data.faultType : data.faultType ? "Other" : "",
+  faultTypeOther: DEFAULT_FAULT_TYPES.includes(data.faultType) ? "" : data.faultType || "",
   repairType: data.repairType || "hardware",
   financialService: data.financialService || "cash",
   warrantyStatus: data.warrantyStatus || "out_of_warranty",
@@ -172,6 +194,8 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
     ? null
     : Number(formData.technicianId),
   customerType: formData.customerType || null,
+  city: formData.city === 'Other' ? formData.cityOther.trim() : formData.city,
+  faultType: formData.faultType === 'Other' ? formData.faultTypeOther.trim() : formData.faultType,
   complaint: formData.complaint === 'Other Repairs'
     ? `${OTHER_REPAIR_PREFIX}${formData.otherRepairIssue === 'Other' ? formData.otherRepairIssueDetails.trim() : formData.otherRepairIssue.trim()}`
     : formData.complaint,
@@ -286,7 +310,8 @@ const response = await fetch(`/api/repairs/${id}`, {
 
             <div className="space-y-2">
               <Label htmlFor="city">City</Label>
-              <Input id="city" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} />
+              <Select value={formData.city || 'unselected'} onValueChange={(value) => { const selected = cities.find((city) => city.value === value); setFormData({ ...formData, city: value === 'unselected' ? '' : value, region: selected?.region || (value === 'Other' ? '' : formData.region) }); }}><SelectTrigger id="city"><SelectValue placeholder="Select city" /></SelectTrigger><SelectContent><SelectItem value="unselected">Select city</SelectItem>{cities.map((city) => <SelectItem key={city.value} value={city.value}>{city.value}</SelectItem>)}<SelectItem value="Other">Other</SelectItem></SelectContent></Select>
+              {formData.city === 'Other' && <Input value={formData.cityOther} onChange={(e) => setFormData({ ...formData, cityOther: e.target.value })} placeholder="Specify city" />}
             </div>
 
             <div className="space-y-2">
@@ -445,12 +470,8 @@ const response = await fetch(`/api/repairs/${id}`, {
 
             <div className="space-y-2">
               <Label htmlFor="faultType">Fault Category</Label>
-              <Input 
-                id="faultType" 
-                value={formData.faultType || ''} 
-                onChange={(e) => setFormData({ ...formData, faultType: e.target.value })}
-                placeholder="e.g. Screen, Battery, Charging"
-              />
+              <Select value={formData.faultType || 'unselected'} onValueChange={(value) => setFormData({ ...formData, faultType: value === 'unselected' ? '' : value })}><SelectTrigger id="faultType"><SelectValue placeholder="Select fault type" /></SelectTrigger><SelectContent><SelectItem value="unselected">Select fault type</SelectItem>{faultTypes.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent></Select>
+              {formData.faultType === 'Other' && <Input value={formData.faultTypeOther} onChange={(e) => setFormData({ ...formData, faultTypeOther: e.target.value })} placeholder="Specify fault type" />}
             </div>
 
             <div className="space-y-2">
@@ -481,7 +502,7 @@ const response = await fetch(`/api/repairs/${id}`, {
                 <SelectTrigger id="complaint"><SelectValue placeholder="Select complaint" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unselected">Select complaint</SelectItem>
-                  {COMPLAINT_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  {complaintOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                 </SelectContent>
               </Select>
               {formData.complaint === 'Other Repairs' && (
@@ -491,7 +512,7 @@ const response = await fetch(`/api/repairs/${id}`, {
                     <SelectTrigger id="otherRepairIssue"><SelectValue placeholder="Select specific issue" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="unselected">Select specific issue</SelectItem>
-                      {OTHER_REPAIR_ISSUES.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                      {otherRepairIssues.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                       <SelectItem value="Other">Other</SelectItem>
                     </SelectContent>
                   </Select>
@@ -506,7 +527,7 @@ const response = await fetch(`/api/repairs/${id}`, {
                 <SelectTrigger id="solution"><SelectValue placeholder="Select solution" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unselected">Select solution</SelectItem>
-                  {SOLUTION_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  {solutionOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                   <SelectItem value={OTHER_SOLUTION}>{OTHER_SOLUTION}</SelectItem>
                 </SelectContent>
               </Select>

@@ -11,19 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
-import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, SOLUTION_OPTIONS, OTHER_SOLUTION } from '@/features/repairs/constants';
+import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, SOLUTION_OPTIONS, OTHER_SOLUTION, DEFAULT_CITIES, DEFAULT_FAULT_TYPES, DEFAULT_AFTERSALES_HANDLERS } from '@/features/repairs/constants';
 
-const AFTERSALES_HANDLERS = [
-  'KELVIN OLOO',
-  'MAURINE ODHIOMBO',
-  'ELVIS NANDWA',
-  'PATRICK ROTICH',
-  'ABISTANY SHEILA',
-  'CYNTHIA KIZITO',
-  'MAXWELL NYABUTO',
-  'KIOKO MUSYOKA',
-  'other',
-];
+const AFTERSALES_HANDLERS = [...DEFAULT_AFTERSALES_HANDLERS, 'other'];
 
 export default function NewRepairPage() {
   const router = useRouter();
@@ -41,14 +31,16 @@ export default function NewRepairPage() {
     imei: '',
     phoneNumber: '',
     city: '',
+    cityOther: '',
     region: '',
     complaint: '',
     otherRepairIssue: '',
     otherRepairIssueDetails: '',
     faultType: '',
-    repairType: 'hardware',
-    financialService: 'cash',
-    warrantyStatus: 'out_of_warranty',
+    faultTypeOther: '',
+    repairType: 'software',
+    financialService: 'loan',
+    warrantyStatus: 'in_warranty',
     dateReceived: new Date().toISOString().split('T')[0],
     solution: '',
     solutionOtherDetails: '',
@@ -67,8 +59,29 @@ export default function NewRepairPage() {
     photoRepair: '',
     photoFinalQA: '',
   });
+  const [cities, setCities] = useState([...DEFAULT_CITIES]);
+  const [faultTypes, setFaultTypes] = useState([...DEFAULT_FAULT_TYPES]);
+  const [aftersalesHandlers, setAftersalesHandlers] = useState([...AFTERSALES_HANDLERS]);
+  const [complaintOptions, setComplaintOptions] = useState([...COMPLAINT_OPTIONS]);
+  const [otherRepairIssues, setOtherRepairIssues] = useState([...OTHER_REPAIR_ISSUES]);
+  const [solutionOptions, setSolutionOptions] = useState([...SOLUTION_OPTIONS]);
 
   useEffect(() => {
+    fetch('/api/settings/constants').then((res) => res.json()).then((data) => {
+      if (!Array.isArray(data)) return;
+      const dynamicCities = data.filter((item: any) => item.category === 'city').map((item: any) => ({ value: item.value, region: item.metadata?.region || `${item.value} S.C` }));
+      const dynamicFaultTypes = data.filter((item: any) => item.category === 'fault_type').map((item: any) => item.value);
+      const dynamicHandlers = data.filter((item: any) => item.category === 'aftersales_handler').map((item: any) => item.value);
+      const dynamicComplaints = data.filter((item: any) => item.category === 'complaint').map((item: any) => item.value);
+      const dynamicIssues = data.filter((item: any) => item.category === 'other_repair_issue').map((item: any) => item.value);
+      const dynamicSolutions = data.filter((item: any) => item.category === 'solution').map((item: any) => item.value);
+      if (dynamicCities.length) setCities(dynamicCities);
+      if (dynamicFaultTypes.length) setFaultTypes(dynamicFaultTypes);
+      if (dynamicHandlers.length) setAftersalesHandlers([...dynamicHandlers, 'other']);
+      if (dynamicComplaints.length) setComplaintOptions(dynamicComplaints);
+      if (dynamicIssues.length) setOtherRepairIssues(dynamicIssues);
+      if (dynamicSolutions.length) setSolutionOptions(dynamicSolutions);
+    }).catch(() => undefined);
     fetch('/api/technicians')
       .then(res => res.json())
       .then(data => {
@@ -116,6 +129,9 @@ export default function NewRepairPage() {
     try {
       const payload = {
         ...formData,
+        city: formData.city === 'Other' ? formData.cityOther.trim() : formData.city,
+        region: formData.city === 'Other' ? formData.region : formData.region,
+        faultType: formData.faultType === 'Other' ? formData.faultTypeOther.trim() : formData.faultType,
         customerType: formData.customerType || null,
         complaint: formData.complaint === 'Other Repairs'
           ? `${OTHER_REPAIR_PREFIX}${formData.otherRepairIssue === 'Other' ? formData.otherRepairIssueDetails.trim() : formData.otherRepairIssue.trim()}`
@@ -251,7 +267,7 @@ export default function NewRepairPage() {
                   <SelectValue placeholder="Select aftersale handler" />
                 </SelectTrigger>
                 <SelectContent>
-                  {AFTERSALES_HANDLERS.map((handler) => (
+                  {aftersalesHandlers.map((handler) => (
                     <SelectItem key={handler} value={handler}>{handler === 'other' ? 'Other' : handler}</SelectItem>
                   ))}
                 </SelectContent>
@@ -309,22 +325,16 @@ export default function NewRepairPage() {
             {/* Location */}
             <div className="space-y-2">
               <Label htmlFor="city">City *</Label>
-              <Input 
-                id="city" 
-                value={formData.city} 
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                required
-              />
+              <Select value={formData.city || 'unselected'} onValueChange={(value) => { const selected = cities.find((city) => city.value === value); setFormData({ ...formData, city: value === 'unselected' ? '' : value, region: selected?.region || (value === 'Other' ? '' : formData.region) }); }}>
+                <SelectTrigger id="city"><SelectValue placeholder="Select city" /></SelectTrigger>
+                <SelectContent><SelectItem value="unselected">Select city</SelectItem>{cities.map((city) => <SelectItem key={city.value} value={city.value}>{city.value}</SelectItem>)}<SelectItem value="Other">Other</SelectItem></SelectContent>
+              </Select>
+              {formData.city === 'Other' && <Input value={formData.cityOther} onChange={(e) => setFormData({ ...formData, cityOther: e.target.value })} placeholder="Specify city" required />}
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="region">Region *</Label>
-              <Input 
-                id="region" 
-                value={formData.region} 
-                onChange={(e) => setFormData({ ...formData, region: e.target.value })}
-                required
-              />
+              <Input id="region" value={formData.region} onChange={(e) => setFormData({ ...formData, region: e.target.value })} required placeholder="Auto-populated from city" />
             </div>
 
             {/* Repair Details */}
@@ -379,12 +389,8 @@ export default function NewRepairPage() {
 
             <div className="space-y-2">
               <Label htmlFor="faultType">Fault Category</Label>
-              <Input 
-                id="faultType" 
-                value={formData.faultType} 
-                onChange={(e) => setFormData({ ...formData, faultType: e.target.value })}
-                placeholder="e.g. Screen, Battery, Charging"
-              />
+              <Select value={formData.faultType || 'unselected'} onValueChange={(value) => setFormData({ ...formData, faultType: value === 'unselected' ? '' : value })}><SelectTrigger id="faultType"><SelectValue placeholder="Select fault type" /></SelectTrigger><SelectContent><SelectItem value="unselected">Select fault type</SelectItem>{faultTypes.map((type) => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent></Select>
+              {formData.faultType === 'Other' && <Input value={formData.faultTypeOther} onChange={(e) => setFormData({ ...formData, faultTypeOther: e.target.value })} placeholder="Specify fault type" required />}
             </div>
 
             <div className="space-y-2">
@@ -424,7 +430,7 @@ export default function NewRepairPage() {
                 <SelectTrigger id="complaint"><SelectValue placeholder="Select complaint" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unselected">Select complaint</SelectItem>
-                  {COMPLAINT_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  {complaintOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                 </SelectContent>
               </Select>
               {formData.complaint === 'Other Repairs' && (
@@ -434,7 +440,7 @@ export default function NewRepairPage() {
                     <SelectTrigger id="otherRepairIssue"><SelectValue placeholder="Select specific issue" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="unselected">Select specific issue</SelectItem>
-                      {OTHER_REPAIR_ISSUES.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                      {otherRepairIssues.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                       <SelectItem value="Other">Other</SelectItem>
                     </SelectContent>
                   </Select>
@@ -449,7 +455,7 @@ export default function NewRepairPage() {
                 <SelectTrigger id="solution"><SelectValue placeholder="Select solution" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="unselected">Select solution</SelectItem>
-                  {SOLUTION_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  {solutionOptions.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
                   <SelectItem value={OTHER_SOLUTION}>{OTHER_SOLUTION}</SelectItem>
                 </SelectContent>
               </Select>

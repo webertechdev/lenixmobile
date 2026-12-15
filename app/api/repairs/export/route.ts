@@ -386,11 +386,13 @@ type HistoryRow = Awaited<
         : "Unassigned";
 
       const exportRow: Record<string, unknown> = {
+        "Repair ID": repair.id,
         "Repair #": repair.repairNumber,
         "Date Received": formatDate(repair.dateReceived),
         "Date Completed": formatDate(repair.dateCompleted),
 
         Customer: row.customerName || "N/A",
+        "Customer ID": repair.customerId,
         "Customer Phone": row.customerPhone || "",
         "Customer Email": row.customerEmail || "",
         "Customer City": row.customerCity || "",
@@ -412,6 +414,7 @@ type HistoryRow = Awaited<
         Status: formatStatus(repair.status),
 
         Technician: row.technicianName || "Unassigned",
+        "Technician ID": repair.technicianId || "",
         "Technician Email": row.technicianEmail || "",
         "Technician Phone": row.technicianPhone || "",
 
@@ -441,6 +444,10 @@ type HistoryRow = Awaited<
         "Grand Total": grandTotal.toFixed(2),
 
         "Photo Information/Status": photoInformation,
+        "Front Photo": repair.photoFront || "",
+        "Back Photo": repair.photoBack || "",
+        "Repair Photo": repair.photoRepair || "",
+        "Final QA Photo": repair.photoFinalQA || "",
 
         "Status History": statusHistoryText,
 

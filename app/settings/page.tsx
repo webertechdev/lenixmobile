@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Settings, Save, Shield, Database, Bell, Loader2, CheckCircle2, User } from "lucide-react";
 import { DatabaseStatus } from "@/features/settings/components/DatabaseStatus";
 import { AdminSetupPanel } from "@/features/settings/components/AdminSetupPanel";
+import { ConstantsManager } from "@/features/settings/components/ConstantsManager";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "sonner";
 
@@ -209,6 +210,8 @@ export default function SettingsPage() {
         <DatabaseStatus />
 
         {userRole === "admin" && <AdminSetupPanel />}
+
+        {userRole === "admin" && <ConstantsManager />}
 
         <Card>
           <CardHeader>

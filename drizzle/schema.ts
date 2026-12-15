@@ -91,6 +91,16 @@ export const services = pgTable("services", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+/** Admin-managed dropdown and lookup values used by repair intake. */
+export const appConstants = pgTable("app_constants", {
+  id: serial("id").primaryKey(),
+  category: varchar("category", { length: 80 }).notNull(),
+  value: varchar("value", { length: 255 }).notNull(),
+  metadata: jsonb("metadata").$type<{ region?: string }>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 /**
  * Repairs table
  */
