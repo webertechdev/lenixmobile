@@ -12,6 +12,18 @@ import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
 
+const AFTERSALES_HANDLERS = [
+  'KELVIN OLOO',
+  'MAURINE ODHIOMBO',
+  'ELVIS NANDWA',
+  'PATRICK ROTICH',
+  'ABISTANY SHEILA',
+  'CYNTHIA KIZITO',
+  'MAXWELL NYABUTO',
+  'KIOKO MUSYOKA',
+  'other',
+];
+
 export default function NewRepairPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -19,6 +31,9 @@ export default function NewRepairPage() {
   const [formData, setFormData] = useState({
     customerId: '',
     customerName: '',
+    customerType: 'walk_in',
+    aftersalesHandler: '',
+    aftersalesHandlerDetails: '',
     technicianId: '',
     deviceModel: '',
     imei: '',
@@ -72,13 +87,21 @@ export default function NewRepairPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.aftersalesHandler || (formData.aftersalesHandler === 'other' && !formData.aftersalesHandlerDetails.trim())) {
+      toast.error('Please select an Onfon aftersale handler');
+      return;
+    }
     setLoading(true);
 
     try {
+      const payload = {
+        ...formData,
+        aftersalesHandler: formData.aftersalesHandler === 'other' ? formData.aftersalesHandlerDetails.trim() : formData.aftersalesHandler,
+      };
       const response = await fetch('/api/repairs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData),
+        body: JSON.stringify(payload),
       });
 
       const result = await response.json();
@@ -172,6 +195,47 @@ export default function NewRepairPage() {
                 onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
                 required
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="customerType">Customer Type *</Label>
+              <Select
+                value={formData.customerType}
+                onValueChange={(value) => setFormData({ ...formData, customerType: value })}
+              >
+                <SelectTrigger id="customerType">
+                  <SelectValue placeholder="Select customer type" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="walk_in">Walk-in</SelectItem>
+                  <SelectItem value="parcel">Parcel</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="aftersalesHandler">Onfon Aftersale Handler *</Label>
+              <Select
+                value={formData.aftersalesHandler}
+                onValueChange={(value) => setFormData({ ...formData, aftersalesHandler: value })}
+              >
+                <SelectTrigger id="aftersalesHandler">
+                  <SelectValue placeholder="Select aftersale handler" />
+                </SelectTrigger>
+                <SelectContent>
+                  {AFTERSALES_HANDLERS.map((handler) => (
+                    <SelectItem key={handler} value={handler}>{handler === 'other' ? 'Other' : handler}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {formData.aftersalesHandler === 'other' && (
+                <Input
+                  value={formData.aftersalesHandlerDetails}
+                  onChange={(event) => setFormData({ ...formData, aftersalesHandlerDetails: event.target.value })}
+                  placeholder="Enter handler name and details"
+                  required
+                />
+              )}
             </div>
 
             {/* Device Information */}

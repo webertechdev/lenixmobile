@@ -16,6 +16,7 @@ export const invitationStatusEnum = pgEnum("invitation_status", ["pending", "acc
 export const repairTypeEnum = pgEnum("repair_type", ["software", "hardware", "both"]);
 export const financialServiceEnum = pgEnum("financial_service", ["cash", "loan"]);
 export const warrantyStatusEnum = pgEnum("warranty_status", ["in_warranty", "out_of_warranty"]);
+export const customerTypeEnum = pgEnum("customer_type", ["walk_in", "parcel"]);
 export const statusEnum = pgEnum("status", [
   "open",
   "in_progress",
@@ -101,6 +102,8 @@ export const repairs = pgTable("repairs", {
   deviceModel: varchar("device_model", { length: 255 }).notNull(),
   imei: varchar("imei", { length: 50 }).notNull().unique(),
   phoneNumber: varchar("phone_number", { length: 20 }).notNull(),
+  customerType: customerTypeEnum("customer_type").default("walk_in").notNull(),
+  aftersalesHandler: varchar("aftersales_handler", { length: 255 }),
   city: varchar("city", { length: 100 }),
   region: varchar("region", { length: 100 }),
   complaint: text("complaint").notNull(),

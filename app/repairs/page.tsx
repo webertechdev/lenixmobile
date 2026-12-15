@@ -114,6 +114,7 @@ export default async function RepairsPage({
       // Fetch all technicians for assignment dropdown in parallel with the page query.
       db.select().from(technicians).where(eq(technicians.isActive, true)),
     ]);
+    allTechnicians = allTechnicians.filter((technician: any) => technician.role !== 'viewer');
   } catch (e: any) {
     console.error("Failed to fetch repairs:", e);
     error = e.message || "Failed to load repairs";

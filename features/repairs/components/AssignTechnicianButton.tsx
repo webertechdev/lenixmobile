@@ -77,7 +77,7 @@ export function AssignTechnicianButton({ repairId, technicians, currentTechnicia
               <SelectValue placeholder="Select a technician" />
             </SelectTrigger>
             <SelectContent>
-              {technicians.filter(t => t.role !== 'admin').map((tech: any) => (
+              {technicians.filter(t => t.role !== 'admin' && t.role !== 'viewer').map((tech: any) => (
                 <SelectItem key={tech.id} value={tech.id.toString()}>
                   <span className="flex items-center gap-2">
                     {tech.name} — {tech.specialization || 'Generalist'}

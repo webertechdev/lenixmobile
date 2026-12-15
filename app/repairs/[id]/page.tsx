@@ -75,7 +75,8 @@ export default async function RepairDetailPage({ params, searchParams }: { param
   .where(eq(repairParts.repairId, repairId));
 
   // Fetch all active technicians for assignment
-  const allTechnicians = await db.select().from(technicians).where(eq(technicians.isActive, true));
+  const allTechnicians = (await db.select().from(technicians).where(eq(technicians.isActive, true)))
+    .filter((technician: any) => technician.role !== 'viewer');
 
   const repairData = {
     ...result[0].repair,
@@ -216,6 +217,16 @@ export default async function RepairDetailPage({ params, searchParams }: { param
             <div>
               <p className="text-sm text-muted-foreground">Location</p>
               <p className="font-medium">{repairData.city}, {repairData.region}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Customer Type</p>
+              <Badge variant="outline" className={repairData.customerType === 'walk_in' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}>
+                {repairData.customerType === 'walk_in' ? 'Walk-in · Urgent' : 'Parcel'}
+              </Badge>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Onfon Aftersale Handler</p>
+              <p className="font-medium">{repairData.aftersalesHandler || 'Not recorded'}</p>
             </div>
           </CardContent>
         </Card>

@@ -18,9 +18,10 @@ import {
   User
 } from 'lucide-react';
 import { DashboardCharts } from '@/features/dashboard/components/DashboardCharts';
+import { TechnicianAssignedRepairs } from '@/features/dashboard/components/TechnicianAssignedRepairs';
 import { createClient } from '@/utils/supabase/server';
 import { db } from '@/lib/db';
-import { users, technicians, repairs } from '@/drizzle/schema';
+import { users, technicians, repairs, customers } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 
 export default async function DashboardPage() {
@@ -47,8 +48,9 @@ export default async function DashboardPage() {
               
               // Get repairs assigned to this technician
               const assignedReps = await db
-                .select()
+                .select({ repair: repairs, customerName: customers.name })
                 .from(repairs)
+                .leftJoin(customers, eq(repairs.customerId, customers.id))
                 .where(eq(repairs.technicianId, technicianProfile.id));
               
               assignedRepairs = assignedReps;
@@ -199,39 +201,8 @@ export default async function DashboardPage() {
       )}
 
       {/* Assigned Repairs for Technicians */}
-      {(currentUser?.role === 'technician' || currentUser?.role === 'team_lead') && assignedRepairs.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Wrench className="h-5 w-5" />
-              Your Assigned Repairs
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {assignedRepairs.slice(0, 5).map((repair: any) => (
-                <div key={repair.id} className="flex justify-between items-center p-3 bg-slate-50 dark:bg-slate-900 rounded-lg border">
-                  <div>
-                    <p className="font-medium">{repair.repairNumber}</p>
-                    <p className="text-sm text-muted-foreground">{repair.deviceModel}</p>
-                  </div>
-                  <Badge variant="outline" className={
-                    repair.status === 'completed' ? 'bg-green-50 text-green-700' :
-                    repair.status === 'in_progress' ? 'bg-yellow-50 text-yellow-700' :
-                    'bg-blue-50 text-blue-700'
-                  }>
-                    {repair.status.toUpperCase().replace('_', ' ')}
-                  </Badge>
-                </div>
-              ))}
-              {assignedRepairs.length > 5 && (
-                <p className="text-sm text-muted-foreground text-center pt-2">
-                  +{assignedRepairs.length - 5} more repairs
-                </p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+      {(currentUser?.role === 'technician' || currentUser?.role === 'team_lead') && (
+        <TechnicianAssignedRepairs assignedRepairs={assignedRepairs} />
       )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
