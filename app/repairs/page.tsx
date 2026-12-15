@@ -71,30 +71,23 @@ export default async function RepairsPage({
     if (!db) {
       throw new Error("Database not initialized. Check your DATABASE_URL in Settings.");
     }
-    const totalRows = await db.select({ count: count() })
-      .from(repairs)
-      .leftJoin(customers, eq(repairs.customerId, customers.id))
-      .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
-      .where(searchCondition);
-    allStatusTotal = Number(totalRows[0]?.count || 0);
-    totalItems = allStatusTotal;
-    const statusRows = await db.select({
-      status: repairs.status,
-      count: count(),
-    })
-      .from(repairs)
-      .leftJoin(customers, eq(repairs.customerId, customers.id))
-      .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
-      .where(searchCondition)
-      .groupBy(repairs.status);
+    const [statusRows, filteredRows] = await Promise.all([
+      db.select({ status: repairs.status, count: count() })
+        .from(repairs)
+        .leftJoin(customers, eq(repairs.customerId, customers.id))
+        .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
+        .where(searchCondition)
+        .groupBy(repairs.status),
+      db.select({ count: count() })
+        .from(repairs)
+        .leftJoin(customers, eq(repairs.customerId, customers.id))
+        .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
+        .where(filteredCondition),
+    ]);
     statusCounts = Object.fromEntries(
       statusRows.map((row: { status: string; count: number | string }) => [row.status, Number(row.count)])
     );
-    const filteredRows = await db.select({ count: count() })
-      .from(repairs)
-      .leftJoin(customers, eq(repairs.customerId, customers.id))
-      .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
-      .where(filteredCondition);
+    allStatusTotal = Object.values(statusCounts).reduce((total, value) => total + value, 0);
     totalItems = Number(filteredRows[0]?.count || 0);
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const safePage = Math.min(page, totalPages);
@@ -116,9 +109,11 @@ export default async function RepairsPage({
     .orderBy(desc(repairs.createdAt))
   ;
 
-    allRepairs = await repairQuery.limit(pageSize).offset(offset);
-    // Fetch all technicians for assignment dropdown
-    allTechnicians = await db.select().from(technicians).where(eq(technicians.isActive, true));
+    [allRepairs, allTechnicians] = await Promise.all([
+      repairQuery.limit(pageSize).offset(offset),
+      // Fetch all technicians for assignment dropdown in parallel with the page query.
+      db.select().from(technicians).where(eq(technicians.isActive, true)),
+    ]);
   } catch (e: any) {
     console.error("Failed to fetch repairs:", e);
     error = e.message || "Failed to load repairs";

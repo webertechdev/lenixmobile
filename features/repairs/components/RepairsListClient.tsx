@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2, Wrench } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TablePagination } from "@/components/common/TablePagination";
 import { SearchInput } from "@/components/common/SearchInput";
 import { RepairActions } from "./RepairActions";
@@ -28,12 +28,14 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
   const router = useRouter();
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
+  const handleNavigationStart = useCallback(() => setIsNavigating(true), []);
 
   useEffect(() => {
     setIsNavigating(false);
   }, [page, pageSize, searchQuery, status]);
 
   const updateStatus = (nextStatus: string) => {
+    handleNavigationStart();
     const params = new URLSearchParams(searchParams.toString());
     if (nextStatus) params.set("status", nextStatus);
     else params.delete("status");
@@ -70,8 +72,8 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
             <CardTitle>Repairs ({totalItems})</CardTitle>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto">
-            <SearchInput value={searchQuery} placeholder="Search repairs, customers, devices..." />
-            <select value={status} onChange={(event) => updateStatus(event.target.value)} aria-label="Filter repairs by status" className="h-9 rounded-md border border-input bg-background px-3 text-sm">
+            <SearchInput value={searchQuery} placeholder="Search repairs, customers, devices..." onSearchStart={handleNavigationStart} />
+            <select value={status} disabled={isNavigating} onChange={(event) => updateStatus(event.target.value)} aria-label="Filter repairs by status" className="h-9 rounded-md border border-input bg-background px-3 text-sm disabled:cursor-wait disabled:opacity-60">
               <option value="">All statuses</option>
               <option value="open">Open</option><option value="in_progress">In Progress</option><option value="waiting_parts">Waiting Parts</option>
               <option value="swapped">Swapped</option><option value="waiting_swap">Waiting Swap</option><option value="waiting_payment">Waiting Payment</option>
@@ -178,7 +180,7 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
             page={page}
             pageSize={pageSize}
             totalItems={totalItems}
-            onNavigationStart={() => setIsNavigating(true)}
+            onNavigationStart={handleNavigationStart}
           />
         </CardContent>
       </Card>
