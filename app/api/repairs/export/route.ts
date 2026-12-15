@@ -388,6 +388,8 @@ type HistoryRow = Awaited<
       const exportRow: Record<string, unknown> = {
         "Repair ID": repair.id,
         "Repair #": repair.repairNumber,
+        "Repair Sequence": repair.repairSequence || 1,
+        "Previous Repair ID": repair.previousRepairId || "",
         "Date Received": formatDate(repair.dateReceived),
         "Date Completed": formatDate(repair.dateCompleted),
 

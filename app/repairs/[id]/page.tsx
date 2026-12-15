@@ -79,6 +79,13 @@ export default async function RepairDetailPage({ params, searchParams }: { param
   .leftJoin(inventory, eq(repairParts.partId, inventory.id))
   .where(eq(repairParts.repairId, repairId));
 
+  const previousRepair = result[0].repair.previousRepairId
+    ? (await db.select({ id: repairs.id, repairNumber: repairs.repairNumber, status: repairs.status, repairSequence: repairs.repairSequence })
+      .from(repairs)
+      .where(eq(repairs.id, result[0].repair.previousRepairId))
+      .limit(1))[0] || null
+    : null;
+
   // Fetch all active technicians for assignment
   const allTechnicians = (await db.select().from(technicians).where(eq(technicians.isActive, true)))
     .filter((technician: any) => technician.role !== 'viewer');
@@ -87,7 +94,8 @@ export default async function RepairDetailPage({ params, searchParams }: { param
     ...result[0].repair,
     customerName: result[0].customerName,
     technicianName: result[0].technicianName,
-    partsUsed
+    partsUsed,
+    previousRepair
   };
 
   return (
@@ -99,6 +107,7 @@ export default async function RepairDetailPage({ params, searchParams }: { param
           </Link>
           <h1 className="text-3xl font-bold">{repairData.repairNumber}</h1>
           <Badge variant="outline">{repairData.status.toUpperCase()}</Badge>
+          {repairData.repairSequence > 1 && <Badge variant="secondary">{repairData.repairSequence}{repairData.repairSequence === 2 ? 'nd' : repairData.repairSequence === 3 ? 'rd' : 'th'} repair</Badge>}
         </div>
         <div className="flex gap-2">
           <div className="flex items-center gap-1 mr-2">
@@ -173,6 +182,12 @@ export default async function RepairDetailPage({ params, searchParams }: { param
               <p className="text-sm text-muted-foreground">Complaint</p>
               <p className="mt-1">{repairData.complaint}</p>
             </div>
+            {repairData.previousRepair && <div className="pt-4 border-t">
+              <p className="text-sm text-muted-foreground">Previous repair on this phone</p>
+              <Link href={`/repairs/${repairData.previousRepair.id}${navigationSuffix}`} className="mt-1 inline-flex items-center gap-2 font-medium text-primary hover:underline">
+                {repairData.previousRepair.repairNumber} · {repairData.previousRepair.status.toUpperCase()}
+              </Link>
+            </div>}
             <div className="pt-4 border-t">
               <p className="text-sm text-muted-foreground font-semibold text-green-700">Solution</p>
               <p className="mt-1 p-3 bg-green-950/40 rounded-md border border-green-800 text-green-100">{repairData.solution || 'Not recorded'}</p>

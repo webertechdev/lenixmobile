@@ -1,7 +1,7 @@
 import { db } from '@/lib/db';
 import { repairs, customers, repairParts, repairServices, inventory, statusHistory } from '@/drizzle/schema';
 import { logAction } from '@/features/audit/services/audit-service';
-import { count, eq, sql, and } from 'drizzle-orm';
+import { count, eq, sql, and, desc } from 'drizzle-orm';
 export async function generateRepairNumber() {
   const year = new Date().getFullYear();
   const prefix = `LNX-${year}-`;
@@ -30,6 +30,21 @@ export async function generateRepairNumber() {
 }
 
 export async function createRepair(data: any, userId: number | null) {
+  const imei = String(data.imei || '').trim();
+  const [existingRepair] = imei ? await db
+    .select()
+    .from(repairs)
+    .where(eq(repairs.imei, imei))
+    .orderBy(desc(repairs.createdAt), desc(repairs.id))
+    .limit(1) : [];
+
+  if (existingRepair && existingRepair.status !== 'completed') {
+    const error: any = new Error('An active repair already exists for this IMEI. Open that repair instead of creating another job.');
+    error.statusCode = 409;
+    error.existingRepairId = existingRepair.id;
+    throw error;
+  }
+
   const repairNumber = await generateRepairNumber();
   
   let customerId = data.customerId;
@@ -49,13 +64,26 @@ export async function createRepair(data: any, userId: number | null) {
   const { customerName, aftersalesHandlerDetails, otherRepairIssue, otherRepairIssueDetails, solutionOtherDetails, cityOther, faultTypeOther, ...repairData } = data;
 
   if (!customerId) {
-    throw new Error("Customer is required. Please provide a Customer Name or select an existing customer.");
+    throw new Error("Customer is required. Please provide a Customer Name or select an existing Customer.");
+  }
+
+  let previousRepairId = repairData.previousRepairId ? Number(repairData.previousRepairId) : null;
+  let repairSequence = 1;
+  if (previousRepairId) {
+    const [previousRepair] = await db.select().from(repairs).where(eq(repairs.id, previousRepairId)).limit(1);
+    if (!previousRepair || previousRepair.imei !== imei || previousRepair.status !== 'completed') {
+      throw new Error('The selected previous repair is not a completed repair for this IMEI.');
+    }
+    repairSequence = Number(previousRepair.repairSequence || 1) + 1;
   }
 
   const [newRepair] = await db.insert(repairs).values({
     ...repairData,
     customerId: typeof customerId === 'string' ? parseInt(customerId) : customerId,
     technicianId: repairData.technicianId ? parseInt(repairData.technicianId) : null,
+    imei,
+    previousRepairId,
+    repairSequence,
     repairNumber,
     dateReceived: repairData.dateReceived ? new Date(repairData.dateReceived) : new Date(),
   }).returning();

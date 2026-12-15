@@ -65,6 +65,37 @@ export default function NewRepairPage() {
   const [complaintOptions, setComplaintOptions] = useState([...COMPLAINT_OPTIONS]);
   const [otherRepairIssues, setOtherRepairIssues] = useState([...OTHER_REPAIR_ISSUES]);
   const [solutionOptions, setSolutionOptions] = useState([...SOLUTION_OPTIONS]);
+  const [existingRepair, setExistingRepair] = useState<any>(null);
+  const [duplicateDecision, setDuplicateDecision] = useState<'merge' | 'new' | null>(null);
+  const [checkingImei, setCheckingImei] = useState(false);
+
+  const checkImei = async () => {
+    const imei = formData.imei.trim();
+    if (!imei) return;
+    setCheckingImei(true);
+    try {
+      const response = await fetch(`/api/repairs/check-imei?imei=${encodeURIComponent(imei)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Unable to check IMEI');
+      if (!data.repair) {
+        setExistingRepair(null);
+        setDuplicateDecision(null);
+        return;
+      }
+      setExistingRepair(data.repair);
+      if (data.repair.status !== 'completed') {
+        toast.error(`This device has an active repair (${data.repair.repairNumber}). Opening it now.`);
+        router.push(`/repairs/${data.repair.id}`);
+      } else {
+        setDuplicateDecision(null);
+        toast.warning(`A completed repair already exists for this IMEI: ${data.repair.repairNumber}. Choose how to continue.`);
+      }
+    } catch (error: any) {
+      toast.error(error.message || 'Unable to check IMEI');
+    } finally {
+      setCheckingImei(false);
+    }
+  };
 
   useEffect(() => {
     fetch('/api/settings/constants').then((res) => res.json()).then((data) => {
@@ -124,6 +155,10 @@ export default function NewRepairPage() {
       toast.error('Please enter the payment confirmation message');
       return;
     }
+    if (existingRepair?.status === 'completed' && !duplicateDecision) {
+      toast.error('Choose Merge History or Create New Job for the completed repair first');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -140,6 +175,7 @@ export default function NewRepairPage() {
         solution: formData.solution === OTHER_SOLUTION ? formData.solutionOtherDetails.trim() : formData.solution,
         paid: formData.warrantyStatus === 'out_of_warranty' ? formData.paid : false,
         paymentConfirmation: formData.warrantyStatus === 'out_of_warranty' && formData.paid ? formData.paymentConfirmation.trim() : null,
+        previousRepairId: existingRepair?.status === 'completed' && duplicateDecision === 'merge' ? existingRepair.id : null,
       };
       const response = await fetch('/api/repairs', {
         method: 'POST',
@@ -148,7 +184,10 @@ export default function NewRepairPage() {
       });
 
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Failed to create repair');
+      if (!response.ok) {
+        if (response.status === 409 && result.existingRepairId) router.push(`/repairs/${result.existingRepairId}`);
+        throw new Error(result.error || 'Failed to create repair');
+      }
       
       const repair = result;
       toast.success(`Repair ${repair.repairNumber} created successfully`);
@@ -314,12 +353,26 @@ export default function NewRepairPage() {
                 <Input 
                   id="imei" 
                   value={formData.imei} 
-                  onChange={(e) => setFormData({ ...formData, imei: e.target.value })}
+                  onChange={(e) => { setFormData({ ...formData, imei: e.target.value }); setExistingRepair(null); setDuplicateDecision(null); }}
+                  onBlur={checkImei}
                   placeholder="15-digit IMEI"
                   required
                 />
                 <QRScanner onScan={(text) => setFormData({ ...formData, imei: text })} />
               </div>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={checkImei} disabled={checkingImei || !formData.imei.trim()}>{checkingImei && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Check existing repairs</Button>
+                {existingRepair?.status === 'completed' && <span className="text-sm text-amber-700">Completed repair found</span>}
+              </div>
+              {existingRepair?.status === 'completed' && <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="font-semibold">Existing completed repair: {existingRepair.repairNumber}</p>
+                <p className="mt-1">A completed repair exists for this IMEI. Decide whether this is a continuation of the repair history or a separate job.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant={duplicateDecision === 'merge' ? 'default' : 'outline'} onClick={() => setDuplicateDecision('merge')}>Merge History</Button>
+                  <Button type="button" size="sm" variant={duplicateDecision === 'new' ? 'default' : 'outline'} onClick={() => setDuplicateDecision('new')}>Create New Job</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => router.push(`/repairs/${existingRepair.id}`)}>View Previous Repair</Button>
+                </div>
+              </div>}
             </div>
 
             {/* Location */}
