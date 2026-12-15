@@ -188,7 +188,7 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-[var(--sidebar-width)] p-0 [&>button]:hidden"
+          className="z-50 w-[var(--sidebar-width)] border-r bg-background text-foreground shadow-2xl p-0 [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
@@ -731,4 +731,3 @@ export {
   SidebarTrigger,
   useSidebar
 };
-

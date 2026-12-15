@@ -114,6 +114,8 @@ export const repairs = pgTable("repairs", {
   warrantyStatus: warrantyStatusEnum("warranty_status").notNull(),
   status: statusEnum("status").default("open").notNull(),
   solution: text("solution"),
+  paid: boolean("paid").default(false).notNull(),
+  paymentConfirmation: text("payment_confirmation"),
   cost: decimal("cost", { precision: 10, scale: 2 }),
   remarks: text("remarks"),
   photoFront: text("photo_front"),

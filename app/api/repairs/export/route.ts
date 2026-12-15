@@ -419,7 +419,9 @@ type HistoryRow = Awaited<
 
         Complaint: repair.complaint || "",
         Solution: repair.solution || "",
-        Remarks: repair.remarks || "",
+        Comments: repair.remarks || "",
+        Paid: repair.warrantyStatus === "out_of_warranty" ? (repair.paid ? "Yes" : "No") : "Not applicable",
+        "Payment Confirmation": repair.paymentConfirmation || "",
 
         "Repair Cost": repair.cost || "",
 

@@ -33,6 +33,31 @@ export const OTHER_REPAIR_ISSUES = [
 
 export const OTHER_REPAIR_PREFIX = 'Other Repairs: ';
 
+export const SOLUTION_OPTIONS = [
+  'software updated',
+  'PCBA REPLACED',
+  'SUB-PCBA REPLACED',
+  'RE-ASSEMBLED',
+  'SPEAKER REPLACED',
+  'SCREEN REPLACED',
+  'BATTERY REPLACED',
+  'CHARGING PORT REPLACED',
+  'CAMERA REPLACED',
+  'EARPIECE REPLACED',
+  'MOUTHPIECE REPLACED',
+  'FACTORY RESET',
+  'NETWORK CONFIGURED',
+  'SIM READER REPAIRED',
+  'OS REINSTALLED',
+  'PASSWORD RESET',
+  'DEVICE UNLOCKED',
+  'LIQUID CLEANED',
+  'FIRMWARE UPDATED',
+  'SWAPPED',
+] as const;
+
+export const OTHER_SOLUTION = 'Other';
+
 export function splitComplaint(value: string | null | undefined) {
   const complaint = value || '';
   if (!complaint.startsWith(OTHER_REPAIR_PREFIX)) {

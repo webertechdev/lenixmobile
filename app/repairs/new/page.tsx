@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
-import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX } from '@/features/repairs/constants';
+import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, SOLUTION_OPTIONS, OTHER_SOLUTION } from '@/features/repairs/constants';
 
 const AFTERSALES_HANDLERS = [
   'KELVIN OLOO',
@@ -51,6 +51,10 @@ export default function NewRepairPage() {
     warrantyStatus: 'out_of_warranty',
     dateReceived: new Date().toISOString().split('T')[0],
     solution: '',
+    solutionOtherDetails: '',
+    remarks: '',
+    paid: false,
+    paymentConfirmation: '',
     photoFront: '',
     photoBack: '',
     photoRepair: '',
@@ -103,6 +107,10 @@ export default function NewRepairPage() {
       toast.error('Please select an Onfon aftersale handler');
       return;
     }
+    if (formData.warrantyStatus === 'out_of_warranty' && formData.paid && !formData.paymentConfirmation.trim()) {
+      toast.error('Please enter the payment confirmation message');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -113,6 +121,9 @@ export default function NewRepairPage() {
           ? `${OTHER_REPAIR_PREFIX}${formData.otherRepairIssue === 'Other' ? formData.otherRepairIssueDetails.trim() : formData.otherRepairIssue.trim()}`
           : formData.complaint,
         aftersalesHandler: formData.aftersalesHandler === 'other' ? formData.aftersalesHandlerDetails.trim() : formData.aftersalesHandler,
+        solution: formData.solution === OTHER_SOLUTION ? formData.solutionOtherDetails.trim() : formData.solution,
+        paid: formData.warrantyStatus === 'out_of_warranty' ? formData.paid : false,
+        paymentConfirmation: formData.warrantyStatus === 'out_of_warranty' && formData.paid ? formData.paymentConfirmation.trim() : null,
       };
       const response = await fetch('/api/repairs', {
         method: 'POST',
@@ -433,15 +444,36 @@ export default function NewRepairPage() {
             </div>
 
             <div className="md:col-span-2 space-y-2">
-              <Label htmlFor="solution">Solution (if known)</Label>
-              <Textarea 
-                id="solution" 
-                value={formData.solution} 
-                onChange={(e) => setFormData({ ...formData, solution: e.target.value })}
-                placeholder="Describe the fix..."
-                rows={3}
-              />
+              <Label htmlFor="solution">Solution</Label>
+              <Select value={formData.solution || 'unselected'} onValueChange={(value) => setFormData({ ...formData, solution: value === 'unselected' ? '' : value })}>
+                <SelectTrigger id="solution"><SelectValue placeholder="Select solution" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unselected">Select solution</SelectItem>
+                  {SOLUTION_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  <SelectItem value={OTHER_SOLUTION}>{OTHER_SOLUTION}</SelectItem>
+                </SelectContent>
+              </Select>
+              {formData.solution === OTHER_SOLUTION && <Input value={formData.solutionOtherDetails} onChange={(e) => setFormData({ ...formData, solutionOtherDetails: e.target.value })} placeholder="Specify the solution" required />}
             </div>
+
+            <div className="md:col-span-2 space-y-2">
+              <Label htmlFor="remarks">Comments</Label>
+              <Textarea id="remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} placeholder="Add repair comments..." rows={3} />
+            </div>
+
+            {formData.warrantyStatus === 'out_of_warranty' && <>
+              <div className="space-y-2">
+                <Label htmlFor="paid">Paid?</Label>
+                <Select value={formData.paid ? 'yes' : 'no'} onValueChange={(value) => setFormData({ ...formData, paid: value === 'yes', paymentConfirmation: value === 'yes' ? formData.paymentConfirmation : '' })}>
+                  <SelectTrigger id="paid"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="no">No</SelectItem><SelectItem value="yes">Yes</SelectItem></SelectContent>
+                </Select>
+              </div>
+              {formData.paid && <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="paymentConfirmation">Payment Confirmation Message *</Label>
+                <Textarea id="paymentConfirmation" value={formData.paymentConfirmation} onChange={(e) => setFormData({ ...formData, paymentConfirmation: e.target.value })} placeholder="Paste the confirmation message or payment reference" required rows={2} />
+              </div>}
+            </>}
 
             {/* Photos */}
             <div className="md:col-span-2">

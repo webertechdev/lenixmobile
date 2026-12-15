@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { toast } from 'sonner';
 import { Loader2, ArrowLeft, Upload, X } from 'lucide-react';
 import { QRScanner } from '@/features/repairs/components/QRScanner';
-import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, splitComplaint } from '@/features/repairs/constants';
+import { COMPLAINT_OPTIONS, OTHER_REPAIR_ISSUES, OTHER_REPAIR_PREFIX, splitComplaint, SOLUTION_OPTIONS, OTHER_SOLUTION } from '@/features/repairs/constants';
 
 export default function EditRepairPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -41,8 +41,11 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
     dateReceived: '',
     dateCompleted: '',
     solution: '',
+    solutionOtherDetails: '',
     cost: '',
     remarks: '',
+    paid: false,
+    paymentConfirmation: '',
     status: 'open',
     photoFront: '',
     photoBack: '',
@@ -96,9 +99,12 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   repairType: data.repairType || "hardware",
   financialService: data.financialService || "cash",
   warrantyStatus: data.warrantyStatus || "out_of_warranty",
-  solution: data.solution || "",
+  solution: SOLUTION_OPTIONS.includes(data.solution) ? data.solution : data.solution ? OTHER_SOLUTION : "",
+  solutionOtherDetails: SOLUTION_OPTIONS.includes(data.solution) || !data.solution ? "" : data.solution,
   cost: data.cost || "",
   remarks: data.remarks || "",
+  paid: Boolean(data.paid),
+  paymentConfirmation: data.paymentConfirmation || "",
   status: data.status || "open",
   dateCompleted: data.dateCompleted ? new Date(data.dateCompleted).toISOString().slice(0, 10) : "",
 
@@ -151,6 +157,10 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
       toast.error('Please select or enter the specific Other Repairs issue');
       return;
     }
+    if (formData.warrantyStatus === 'out_of_warranty' && formData.paid && !formData.paymentConfirmation.trim()) {
+      toast.error('Please enter the payment confirmation message');
+      return;
+    }
     setLoading(true);
 
     try {
@@ -169,6 +179,9 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   otherRepairIssueDetails: undefined,
   dateCompleted: formData.dateCompleted || null,
   cost: formData.cost || null,
+  solution: formData.solution === OTHER_SOLUTION ? formData.solutionOtherDetails.trim() : formData.solution,
+  paid: formData.warrantyStatus === 'out_of_warranty' ? formData.paid : false,
+  paymentConfirmation: formData.warrantyStatus === 'out_of_warranty' && formData.paid ? formData.paymentConfirmation.trim() : null,
 
   // keep dates as strings (YYYY-MM-DD)
   dateReceived: formData.dateReceived || null,
@@ -489,19 +502,35 @@ const response = await fetch(`/api/repairs/${id}`, {
 
             <div className="md:col-span-2 space-y-2">
               <Label htmlFor="solution">Solution</Label>
-              <Textarea 
-                id="solution" 
-                value={formData.solution || ''} 
-                onChange={(e) => setFormData({ ...formData, solution: e.target.value })}
-                placeholder="Describe the fix..."
-                rows={3}
-              />
+              <Select value={formData.solution || 'unselected'} onValueChange={(value) => setFormData({ ...formData, solution: value === 'unselected' ? '' : value })}>
+                <SelectTrigger id="solution"><SelectValue placeholder="Select solution" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unselected">Select solution</SelectItem>
+                  {SOLUTION_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
+                  <SelectItem value={OTHER_SOLUTION}>{OTHER_SOLUTION}</SelectItem>
+                </SelectContent>
+              </Select>
+              {formData.solution === OTHER_SOLUTION && <Input value={formData.solutionOtherDetails} onChange={(e) => setFormData({ ...formData, solutionOtherDetails: e.target.value })} placeholder="Specify the solution" required />}
             </div>
 
             <div className="md:col-span-2 space-y-2">
-              <Label htmlFor="remarks">Remarks</Label>
-              <Textarea id="remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} placeholder="Additional repair notes..." rows={3} />
+              <Label htmlFor="remarks">Comments</Label>
+              <Textarea id="remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} placeholder="Add repair comments..." rows={3} />
             </div>
+
+            {formData.warrantyStatus === 'out_of_warranty' && <>
+              <div className="space-y-2">
+                <Label htmlFor="paid">Paid?</Label>
+                <Select value={formData.paid ? 'yes' : 'no'} onValueChange={(value) => setFormData({ ...formData, paid: value === 'yes', paymentConfirmation: value === 'yes' ? formData.paymentConfirmation : '' })}>
+                  <SelectTrigger id="paid"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="no">No</SelectItem><SelectItem value="yes">Yes</SelectItem></SelectContent>
+                </Select>
+              </div>
+              {formData.paid && <div className="space-y-2 md:col-span-2">
+                <Label htmlFor="paymentConfirmation">Payment Confirmation Message *</Label>
+                <Textarea id="paymentConfirmation" value={formData.paymentConfirmation} onChange={(e) => setFormData({ ...formData, paymentConfirmation: e.target.value })} placeholder="Paste the confirmation message or payment reference" required rows={2} />
+              </div>}
+            </>}
 
             {/* Photos */}
             <div className="md:col-span-2">

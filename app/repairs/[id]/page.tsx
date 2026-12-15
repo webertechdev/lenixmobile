@@ -15,6 +15,7 @@ import { RepairActions } from '@/features/repairs/components/RepairActions';
 import { StatusUpdateActions } from '@/features/repairs/components/StatusUpdateActions';
 import { RepairCharges } from '@/features/repairs/components/RepairCharges';
 import { getCurrentDbUser } from '@/lib/auth/permissions';
+import { RepairInlineEditor } from '@/features/repairs/components/RepairInlineEditor';
 
 export default async function RepairDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }> }) {
   const { id } = await params;
@@ -22,6 +23,7 @@ export default async function RepairDetailPage({ params, searchParams }: { param
   if (!Number.isInteger(repairId) || repairId < 1) notFound();
   const { dbUser } = await getCurrentDbUser();
   const canDelete = dbUser?.role === 'admin';
+  const canEditDetails = Boolean(dbUser && dbUser.role !== 'viewer');
   const listParams = await searchParams;
   const searchQuery = listParams.q?.trim() || "";
   const validStatuses = ["open", "in_progress", "waiting_parts", "swapped", "waiting_swap", "waiting_payment", "quality_check", "completed", "returned", "cancelled"];
@@ -171,12 +173,19 @@ export default async function RepairDetailPage({ params, searchParams }: { param
               <p className="text-sm text-muted-foreground">Complaint</p>
               <p className="mt-1">{repairData.complaint}</p>
             </div>
-            {repairData.solution && (
-              <div className="pt-4 border-t">
-                <p className="text-sm text-muted-foreground font-semibold text-green-700">Solution</p>
-                <p className="mt-1 p-3 bg-green-950/40 rounded-md border border-green-800 text-green-100">{repairData.solution}</p>
-              </div>
-            )}
+            <div className="pt-4 border-t">
+              <p className="text-sm text-muted-foreground font-semibold text-green-700">Solution</p>
+              <p className="mt-1 p-3 bg-green-950/40 rounded-md border border-green-800 text-green-100">{repairData.solution || 'Not recorded'}</p>
+            </div>
+            <div className="pt-4 border-t">
+              <p className="text-sm text-muted-foreground font-semibold">Comments</p>
+              <p className="mt-1 whitespace-pre-wrap">{repairData.remarks || 'No comments recorded.'}</p>
+            </div>
+            <div className="pt-4 border-t flex flex-wrap items-center gap-3">
+              <div><p className="text-sm text-muted-foreground">Paid</p><Badge variant="outline">{repairData.warrantyStatus === 'out_of_warranty' ? (repairData.paid ? 'Yes' : 'No') : 'Not applicable'}</Badge></div>
+              {repairData.paid && repairData.paymentConfirmation && <div className="min-w-0"><p className="text-sm text-muted-foreground">Payment Confirmation</p><p className="max-w-xl whitespace-pre-wrap break-words">{repairData.paymentConfirmation}</p></div>}
+              <RepairInlineEditor repairId={repairId} canEdit={canEditDetails} solution={repairData.solution} comments={repairData.remarks} warrantyStatus={repairData.warrantyStatus} paid={repairData.paid} paymentConfirmation={repairData.paymentConfirmation} customerType={repairData.customerType} givenOut={repairData.givenOut} />
+            </div>
           </CardContent>
         </Card>
 
