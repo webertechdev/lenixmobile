@@ -56,7 +56,10 @@ export function SearchInput({
       <input
         type="search"
         value={query}
-        onChange={(event) => setQuery(event.target.value)}
+        onChange={(event) => {
+          setIsSearching(true);
+          setQuery(event.target.value);
+        }}
         placeholder={placeholder}
         aria-label={placeholder}
         className="h-9 w-full rounded-md border border-input bg-transparent pl-9 pr-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
