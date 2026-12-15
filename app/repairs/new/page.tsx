@@ -94,9 +94,11 @@ export default function NewRepairPage() {
           customerId: data.repair.customerId ? String(data.repair.customerId) : current.customerId,
           customerName: data.repair.customerName || current.customerName,
           phoneNumber: data.repair.phoneNumber || current.phoneNumber,
+          deviceModel: data.repair.deviceModel || current.deviceModel,
           city: data.repair.city || current.city,
           region: data.repair.region || current.region,
           customerType: data.repair.customerType || current.customerType,
+          warrantyStatus: data.repair.warrantyStatus || current.warrantyStatus,
         }));
         toast.success(`This will be repair ${Number(data.repair.repairSequence || 1) + 1} for this phone. Customer details were copied.`);
       }

@@ -159,6 +159,10 @@ export default async function RepairDetailPage({ params, searchParams }: { param
                 <p className="font-medium">{repairData.imei}</p>
               </div>
               <div>
+                <p className="text-sm text-muted-foreground">Date Received</p>
+                <p className="font-medium">{repairData.dateReceived ? new Date(repairData.dateReceived).toLocaleDateString('en-GB') : 'N/A'}</p>
+              </div>
+              <div>
                 <p className="text-sm text-muted-foreground">Fault Type</p>
                 <p className="font-medium">{repairData.faultType || 'N/A'}</p>
               </div>
