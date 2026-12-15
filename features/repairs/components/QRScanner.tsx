@@ -14,6 +14,29 @@ interface CameraDevice {
   label: string;
 }
 
+function isValidImei(value: string): boolean {
+  if (!/^\d{15}$/.test(value) || /^([0-9])\1+$/.test(value)) return false;
+  let sum = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    let digit = Number(value[index]);
+    if (index % 2 === 1) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+  }
+  return sum % 10 === 0;
+}
+
+function extractImei(decodedText: string): string | null {
+  const digits = decodedText.replace(/\D/g, "");
+  for (let index = 0; index <= digits.length - 15; index += 1) {
+    const candidate = digits.slice(index, index + 15);
+    if (isValidImei(candidate)) return candidate;
+  }
+  return null;
+}
+
 export function QRScanner({ onScan }: QRScannerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -56,28 +79,45 @@ export function QRScanner({ onScan }: QRScannerProps) {
     };
 
     const handleSuccess = async (decodedText: string) => {
-      if (cancelled || !decodedText.trim()) return;
-      onScanRef.current(decodedText.trim());
+      const imei = extractImei(decodedText);
+      if (!imei) {
+        if (!cancelled) setStatus("A code was detected, but it was not a valid 15-digit IMEI. Keep the full barcode inside the frame.");
+        return;
+      }
+      if (cancelled) return;
+      onScanRef.current(imei);
       await stopScanner();
       if (!cancelled) setIsOpen(false);
     };
 
     const startScanner = async () => {
       setIsStarting(true);
-      setStatus("Starting camera…");
+      setStatus("Starting camera and IMEI barcode reader…");
       try {
         const reader = await waitForReader();
         if (!reader || cancelled) return;
 
-        const { Html5Qrcode } = await import("html5-qrcode");
-        scanner = new Html5Qrcode(readerId);
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
+        const formats = [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+        ];
+        scanner = new Html5Qrcode(readerId, { verbose: false, formatsToSupport: formats });
         scannerRef.current = scanner;
 
         let availableCameras: CameraDevice[] = [];
         try {
-          availableCameras = (await Html5Qrcode.getCameras()).map((camera: any) => ({
+          availableCameras = (await Html5Qrcode.getCameras()).map((camera: any, index: number) => ({
             id: camera.id,
-            label: camera.label || `Camera ${availableCameras.length + 1}`,
+            label: camera.label || `Camera ${index + 1}`,
           }));
         } catch {
           // Starting with facingMode below can still work when camera labels are unavailable.
@@ -88,13 +128,22 @@ export function QRScanner({ onScan }: QRScannerProps) {
         const cameraId = selectedCamera || availableCameras[0]?.id || { facingMode: "environment" };
         const config = {
           fps: 10,
-          qrbox: { width: 250, height: 180 },
+          qrbox: { width: 300, height: 160 },
           aspectRatio: 1.777778,
           disableFlip: false,
         };
 
         await scanner.start(cameraId, config, handleSuccess, () => undefined);
-        if (!cancelled) setStatus("Camera ready. Point it at the IMEI QR code or barcode.");
+        try {
+          await scanner.applyVideoConstraints({
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+            advanced: [{ focusMode: "continuous" }],
+          } as unknown as MediaTrackConstraints);
+        } catch {
+          // Some browsers do not expose focus controls; scanning still continues.
+        }
+        if (!cancelled) setStatus("Camera ready. Keep the complete IMEI barcode inside the frame.");
       } catch (error: any) {
         console.error("Unable to start QR scanner", error);
         if (!cancelled) {
@@ -116,22 +165,42 @@ export function QRScanner({ onScan }: QRScannerProps) {
   const handleFileScan = async (file: File | undefined) => {
     if (!file) return;
     setIsStarting(true);
-    setStatus("Reading the selected image…");
+    setStatus("Reading the selected image as an IMEI barcode…");
+    let fileScanner: any = null;
     try {
-      const { Html5Qrcode } = await import("html5-qrcode");
-      const fileScanner = new Html5Qrcode(readerId);
+      const activeScanner = scannerRef.current;
+      if (activeScanner?.isScanning) {
+        await activeScanner.stop();
+        activeScanner.clear();
+        scannerRef.current = null;
+      }
+      const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import("html5-qrcode");
+      fileScanner = new Html5Qrcode(readerId, {
+        verbose: false,
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.DATA_MATRIX,
+        ],
+      });
       const decodedText = await fileScanner.scanFile(file, true);
-      onScanRef.current(decodedText.trim());
+      const imei = extractImei(decodedText);
+      if (!imei) throw new Error("A code was found, but it is not a valid 15-digit IMEI. Use a clearer, closer image.");
+      onScanRef.current(imei);
       setIsOpen(false);
     } catch (error: any) {
-      setStatus(error?.message || "No QR code or barcode was found in that image.");
+      setStatus(error?.message || "No valid 15-digit IMEI barcode was found in that image.");
     } finally {
+      try { fileScanner?.clear(); } catch { /* image scanner is already closed */ }
       setIsStarting(false);
     }
-  };
-
-  const handleCameraChange = (cameraId: string) => {
-    setSelectedCamera(cameraId);
   };
 
   return (
@@ -143,7 +212,7 @@ export function QRScanner({ onScan }: QRScannerProps) {
         aria-label="Scan IMEI QR code"
         title="Scan IMEI QR code"
         onClick={() => {
-          setStatus("Starting camera…");
+          setStatus("Starting camera and IMEI barcode reader…");
           setIsOpen(true);
         }}
       >
@@ -162,7 +231,7 @@ export function QRScanner({ onScan }: QRScannerProps) {
               <select
                 className="h-10 w-full rounded-md border bg-background px-3"
                 value={selectedCamera || cameras[0].id}
-                onChange={(event) => handleCameraChange(event.target.value)}
+                onChange={(event) => setSelectedCamera(event.target.value)}
               >
                 {cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.label}</option>)}
               </select>
