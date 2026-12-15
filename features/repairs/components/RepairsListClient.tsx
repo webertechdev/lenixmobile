@@ -82,10 +82,21 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
         <CardContent>
           <div className="relative overflow-x-auto" aria-busy={isNavigating}>
             {isNavigating && (
-              <div className="absolute inset-0 z-10 flex min-h-[360px] items-start justify-center bg-background/75 pt-24 backdrop-blur-[1px]">
+              <div className="absolute inset-0 z-10 flex min-h-[360px] flex-col items-center gap-4 bg-background/80 px-4 pt-8 backdrop-blur-[1px]">
                 <div className="flex items-center gap-2 rounded-md border bg-background px-4 py-3 text-sm font-medium shadow-sm">
                   <Loader2 className="h-4 w-4 animate-spin text-primary" />
                   Loading repairs...
+                </div>
+                <div className="w-full max-w-5xl space-y-3 opacity-70" aria-hidden="true">
+                  {Array.from({ length: 5 }).map((_, index) => (
+                    <div key={index} className="grid grid-cols-5 gap-3">
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                      <div className="h-8 animate-pulse rounded bg-muted" />
+                    </div>
+                  ))}
                 </div>
               </div>
             )}
