@@ -14,9 +14,39 @@ import Link from 'next/link'
 export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [showForgotPassword, setShowForgotPassword] = useState(false)
+  const [forgotLoading, setForgotLoading] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
+
+  const handleForgotPassword = async () => {
+    const resetEmail = forgotEmail.trim() || email.trim()
+    if (!resetEmail) {
+      toast.error('Enter your email address first.')
+      return
+    }
+
+    setForgotLoading(true)
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(resetEmail, {
+        redirectTo: `${window.location.origin}/set-password`,
+      })
+
+      if (error) {
+        toast.error(error.message)
+        return
+      }
+
+      toast.success('Password reset link sent. Check your email.')
+      setShowForgotPassword(false)
+    } catch {
+      toast.error('Unable to send the password reset email. Please try again.')
+    } finally {
+      setForgotLoading(false)
+    }
+  }
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -97,7 +127,7 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
-                  <Button variant="link" className="px-0 font-normal text-xs h-auto" type="button">
+                  <Button variant="link" className="px-0 font-normal text-xs h-auto" type="button" onClick={() => { setForgotEmail(email); setShowForgotPassword(true) }}>
                     Forgot password?
                   </Button>
                 </div>
@@ -121,6 +151,31 @@ export default function LoginPage() {
                 )}
               </Button>
             </form>
+
+            {showForgotPassword && (
+              <div className="mt-5 space-y-3 rounded-lg border bg-slate-50 p-4 dark:bg-slate-950">
+                <div>
+                  <p className="text-sm font-semibold">Reset your password</p>
+                  <p className="text-xs text-muted-foreground">We will email you a secure link to choose a new password.</p>
+                </div>
+                <Input
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  aria-label="Password reset email"
+                />
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" className="flex-1" onClick={() => setShowForgotPassword(false)} disabled={forgotLoading}>
+                    Cancel
+                  </Button>
+                  <Button type="button" className="flex-1" onClick={handleForgotPassword} disabled={forgotLoading}>
+                    {forgotLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    {forgotLoading ? 'Sending...' : 'Send Reset Link'}
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
           <CardFooter className="flex flex-col space-y-4 border-t border-slate-100 dark:border-slate-800 pt-6 mt-2">
             <p className="text-center text-sm text-slate-500 dark:text-slate-400">

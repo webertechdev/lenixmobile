@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useRouter } from 'next/navigation'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -16,29 +16,48 @@ export default function SetPasswordPage() {
   const [loading, setLoading] = useState(false)
   const [isVerifying, setIsVerifying] = useState(true)
   const router = useRouter()
-  const supabase = createClient()
+  const supabase = useMemo(() => createClient(), [])
 
   useEffect(() => {
-    // Check if we have a session (arrived from invite link)
+    let active = true
+    let retryTimer: ReturnType<typeof setTimeout> | undefined
+
     const checkSession = async () => {
+      const code = new URLSearchParams(window.location.search).get('code')
+      if (code) {
+        await supabase.auth.exchangeCodeForSession(code)
+      }
+
       const { data: { session } } = await supabase.auth.getSession()
-      if (!session) {
-        // If no session, they might have arrived here directly without a link
-        // We'll give them a moment to let Supabase process the hash from the URL
-        setTimeout(async () => {
-          const { data: { session: retrySession } } = await supabase.auth.getSession()
-          if (!retrySession) {
-            toast.error("Invalid or expired invitation link.")
-            router.push('/login')
-          } else {
-            setIsVerifying(false)
-          }
-        }, 1500)
-      } else {
+      if (session && active) {
+        setIsVerifying(false)
+        return
+      }
+
+      // Hash-based recovery links are processed asynchronously by Supabase.
+      retryTimer = setTimeout(async () => {
+        const { data: { session: retrySession } } = await supabase.auth.getSession()
+        if (!retrySession && active) {
+          toast.error("This password link is invalid or expired.")
+          router.push('/login')
+        } else if (active) {
+          setIsVerifying(false)
+        }
+      }, 1500)
+    }
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (session && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN') && active) {
         setIsVerifying(false)
       }
-    }
+    })
+
     checkSession()
+    return () => {
+      active = false
+      if (retryTimer) clearTimeout(retryTimer)
+      subscription.unsubscribe()
+    }
   }, [supabase, router])
 
   const handleSetPassword = async (e: React.FormEvent) => {
@@ -64,7 +83,7 @@ export default function SetPasswordPage() {
       if (error) {
         toast.error(error.message)
       } else {
-        toast.success("Password set successfully! Syncing your profile...")
+        toast.success("Password updated successfully! Syncing your profile...")
         
         // Sync user to database to ensure roles are linked
         try {
@@ -115,7 +134,7 @@ export default function SetPasswordPage() {
               Set Your Password
             </CardTitle>
             <CardDescription>
-              Please choose a secure password for your new account.
+              Choose a secure password for your Lenix Mobile account.
             </CardDescription>
           </CardHeader>
           <CardContent>
