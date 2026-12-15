@@ -51,6 +51,8 @@ export function TechnicianAssignedRepairs({ assignedRepairs }: { assignedRepairs
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [customerType, setCustomerType] = useState("");
+  const [dateFilter, setDateFilter] = useState("all");
+  const [customDate, setCustomDate] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 5;
 
@@ -68,16 +70,25 @@ export function TechnicianAssignedRepairs({ assignedRepairs }: { assignedRepairs
           customerName,
         ].some((value) => String(value || "").toLowerCase().includes(normalizedQuery));
         const matchesStatus = !status || repair.status === status;
-        const matchesType = !customerType || (repair.customerType || "walk_in") === customerType;
-        return matchesQuery && matchesStatus && matchesType;
+        const matchesType = !customerType || (repair.customerType || "unmarked") === customerType;
+        const receivedDate = new Date(repair.dateReceived || repair.createdAt);
+        const today = new Date();
+        const receivedDay = new Date(receivedDate.getFullYear(), receivedDate.getMonth(), receivedDate.getDate()).getTime();
+        const todayDay = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+        const matchesDate = dateFilter === "all"
+          || (dateFilter === "today" && receivedDay === todayDay)
+          || (dateFilter === "yesterday" && receivedDay === todayDay - 86400000)
+          || (dateFilter === "last7" && receivedDay >= todayDay - 6 * 86400000 && receivedDay <= todayDay)
+          || (dateFilter === "custom" && customDate === `${receivedDate.getFullYear()}-${String(receivedDate.getMonth() + 1).padStart(2, "0")}-${String(receivedDate.getDate()).padStart(2, "0")}`);
+        return matchesQuery && matchesStatus && matchesType && matchesDate;
       })
       .sort((a, b) => {
-        const priority = (row: AssignedRepairRow) => (row.repair.customerType === "walk_in" ? 0 : 1);
+        const priority = (row: AssignedRepairRow) => row.repair.customerType === "walk_in" ? 0 : row.repair.customerType === "parcel" ? 1 : 2;
         const priorityDifference = priority(a) - priority(b);
         if (priorityDifference !== 0) return priorityDifference;
         return new Date(b.repair.createdAt || b.repair.dateReceived).getTime() - new Date(a.repair.createdAt || a.repair.dateReceived).getTime();
       });
-  }, [assignedRepairs, customerType, query, status]);
+  }, [assignedRepairs, customerType, customDate, dateFilter, query, status]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRepairs.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -85,6 +96,11 @@ export function TechnicianAssignedRepairs({ assignedRepairs }: { assignedRepairs
 
   const updateFilter = (setter: (value: string) => void, value: string) => {
     setter(value);
+    setPage(1);
+  };
+
+  const setDateFilterAndReset = (value: string) => {
+    setDateFilter(value);
     setPage(1);
   };
 
@@ -110,9 +126,18 @@ export function TechnicianAssignedRepairs({ assignedRepairs }: { assignedRepairs
           </select>
           <select value={customerType} onChange={(event) => updateFilter(setCustomerType, event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filter assigned repairs by customer type">
             <option value="">All customer types</option>
+            <option value="unmarked">Not marked</option>
             <option value="walk_in">Walk-in</option>
             <option value="parcel">Parcel</option>
           </select>
+          <select value={dateFilter} onChange={(event) => setDateFilterAndReset(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Filter assigned repairs by date">
+            <option value="all">All dates</option>
+            <option value="today">Today</option>
+            <option value="yesterday">Yesterday</option>
+            <option value="last7">Last 7 days</option>
+            <option value="custom">Choose date</option>
+          </select>
+          {dateFilter === "custom" && <Input type="date" value={customDate} onChange={(event) => updateFilter(setCustomDate, event.target.value)} aria-label="Choose repair date" />}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -124,8 +149,8 @@ export function TechnicianAssignedRepairs({ assignedRepairs }: { assignedRepairs
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link href={`/repairs/${repair.id}`} className="font-semibold hover:underline">{repair.repairNumber}</Link>
-                      <Badge variant="outline" className={repair.customerType === "walk_in" ? "border-amber-300 bg-amber-50 text-amber-700" : "border-indigo-300 bg-indigo-50 text-indigo-700"}>
-                        {repair.customerType === "walk_in" ? "Walk-in · Urgent" : "Parcel"}
+                      <Badge variant="outline" className={repair.customerType === "walk_in" ? "border-amber-300 bg-amber-50 text-amber-700" : repair.customerType === "parcel" ? "border-indigo-300 bg-indigo-50 text-indigo-700" : ""}>
+                        {repair.customerType === "walk_in" ? "Walk-in · Urgent" : repair.customerType === "parcel" ? "Parcel" : "Not marked"}
                       </Badge>
                       <Badge variant="outline" className={statusClass(repair.status)}>{label(repair.status)}</Badge>
                     </div>

@@ -14,11 +14,14 @@ import { AssignTechnicianButton } from '@/features/repairs/components/AssignTech
 import { RepairActions } from '@/features/repairs/components/RepairActions';
 import { StatusUpdateActions } from '@/features/repairs/components/StatusUpdateActions';
 import { RepairCharges } from '@/features/repairs/components/RepairCharges';
+import { getCurrentDbUser } from '@/lib/auth/permissions';
 
 export default async function RepairDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }> }) {
   const { id } = await params;
   const repairId = parseInt(id);
   if (!Number.isInteger(repairId) || repairId < 1) notFound();
+  const { dbUser } = await getCurrentDbUser();
+  const canDelete = dbUser?.role === 'admin';
   const listParams = await searchParams;
   const searchQuery = listParams.q?.trim() || "";
   const validStatuses = ["open", "in_progress", "waiting_parts", "swapped", "waiting_swap", "waiting_payment", "quality_check", "completed", "returned", "cancelled"];
@@ -125,7 +128,7 @@ export default async function RepairDetailPage({ params, searchParams }: { param
             )}
           </div>
           <JobCardPrinter repair={repairData} />
-          <RepairActions repairId={repairId} repairNumber={repairData.repairNumber} />
+          <RepairActions repairId={repairId} repairNumber={repairData.repairNumber} canDelete={canDelete} />
         </div>
       </div>
 
@@ -220,13 +223,19 @@ export default async function RepairDetailPage({ params, searchParams }: { param
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Customer Type</p>
-              <Badge variant="outline" className={repairData.customerType === 'walk_in' ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}>
-                {repairData.customerType === 'walk_in' ? 'Walk-in · Urgent' : 'Parcel'}
+              <Badge variant="outline" className={repairData.customerType === 'walk_in' ? 'bg-amber-50 text-amber-700' : repairData.customerType === 'parcel' ? 'bg-indigo-50 text-indigo-700' : ''}>
+                {repairData.customerType === 'walk_in' ? 'Walk-in · Urgent' : repairData.customerType === 'parcel' ? 'Parcel' : 'Not marked'}
               </Badge>
             </div>
             <div>
               <p className="text-sm text-muted-foreground">Onfon Aftersale Handler</p>
               <p className="font-medium">{repairData.aftersalesHandler || 'Not recorded'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Given Out</p>
+              <Badge variant="outline" className={repairData.givenOut ? 'bg-green-50 text-green-700' : 'bg-slate-100 text-slate-700'}>
+                {repairData.givenOut ? 'Yes' : 'No'}
+              </Badge>
             </div>
           </CardContent>
         </Card>

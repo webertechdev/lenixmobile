@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { updateRepair, deleteRepair } from '@/features/repairs/services/repair-service';
 import { createClient } from '@/utils/supabase/server';
-import { requireWriteAccess } from "@/lib/auth/permissions";
+import { requireWriteAccess, requireAdminAccess } from "@/lib/auth/permissions";
 import { db } from '@/lib/db';
 import { users, repairs } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
@@ -64,6 +64,9 @@ export async function DELETE(
   try {
     const { id } = await params;
     const repairId = parseInt(id);
+    if (!Number.isInteger(repairId) || repairId < 1) {
+      return NextResponse.json({ error: 'Invalid repair ID' }, { status: 400 });
+    }
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     
@@ -71,8 +74,8 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const writeAccess = await requireWriteAccess();
-    if (writeAccess.response) return writeAccess.response;
+    const adminAccess = await requireAdminAccess();
+    if (adminAccess.response) return adminAccess.response;
 
     const userId = await getUserId(user.id);
     const deletedRepair = await deleteRepair(repairId, userId || 0);

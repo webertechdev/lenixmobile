@@ -21,6 +21,9 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   const [formData, setFormData] = useState<any>({
     customerId: '',
     customerName: '',
+    customerType: '',
+    aftersalesHandler: '',
+    givenOut: false,
     technicianId: '',
     deviceModel: '',
     imei: '',
@@ -33,7 +36,10 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
     financialService: 'cash',
     warrantyStatus: 'out_of_warranty',
     dateReceived: '',
+    dateCompleted: '',
     solution: '',
+    cost: '',
+    remarks: '',
     status: 'open',
     photoFront: '',
     photoBack: '',
@@ -66,6 +72,9 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
         setFormData({
   customerId: data.customerId,
   customerName: data.customerName || "",
+  customerType: data.customerType || "",
+  aftersalesHandler: data.aftersalesHandler || "",
+  givenOut: Boolean(data.givenOut),
 
   technicianId: data.technicianId
     ? String(data.technicianId)
@@ -82,7 +91,10 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   financialService: data.financialService || "cash",
   warrantyStatus: data.warrantyStatus || "out_of_warranty",
   solution: data.solution || "",
+  cost: data.cost || "",
+  remarks: data.remarks || "",
   status: data.status || "open",
+  dateCompleted: data.dateCompleted ? new Date(data.dateCompleted).toISOString().slice(0, 10) : "",
 
   photoFront: data.photoFront || "",
   photoBack: data.photoBack || "",
@@ -132,10 +144,12 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
   ...formData,
 
   // ensure technicianId is a number
-  technicianId:
-  formData.technicianId === "unassigned"
+  technicianId: !formData.technicianId || formData.technicianId === "unassigned"
     ? null
     : Number(formData.technicianId),
+  customerType: formData.customerType || null,
+  dateCompleted: formData.dateCompleted || null,
+  cost: formData.cost || null,
 
   // keep dates as strings (YYYY-MM-DD)
   dateReceived: formData.dateReceived || null,
@@ -227,6 +241,52 @@ const response = await fetch(`/api/repairs/${id}`, {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="grid gap-6 md:grid-cols-2">
+            {/* Customer and intake information */}
+            <div className="space-y-2">
+              <Label htmlFor="customerName">Customer Name *</Label>
+              <Input id="customerName" value={formData.customerName} onChange={(e) => setFormData({ ...formData, customerName: e.target.value })} required />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber">Customer Phone *</Label>
+              <Input id="phoneNumber" value={formData.phoneNumber} onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })} required />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="city">City</Label>
+              <Input id="city" value={formData.city} onChange={(e) => setFormData({ ...formData, city: e.target.value })} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="region">Region</Label>
+              <Input id="region" value={formData.region} onChange={(e) => setFormData({ ...formData, region: e.target.value })} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="customerType">Customer Type</Label>
+              <Select value={formData.customerType || 'unmarked'} onValueChange={(value) => setFormData({ ...formData, customerType: value === 'unmarked' ? '' : value })}>
+                <SelectTrigger id="customerType"><SelectValue placeholder="Not marked" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unmarked">Not marked</SelectItem>
+                  <SelectItem value="walk_in">Walk-in</SelectItem>
+                  <SelectItem value="parcel">Parcel</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="aftersalesHandler">Onfon Aftersale Handler</Label>
+              <Input id="aftersalesHandler" value={formData.aftersalesHandler} onChange={(e) => setFormData({ ...formData, aftersalesHandler: e.target.value })} placeholder="Handler name or details" />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="givenOut">Given Out?</Label>
+              <Select value={formData.givenOut ? 'yes' : 'no'} onValueChange={(value) => setFormData({ ...formData, givenOut: value === 'yes' })}>
+                <SelectTrigger id="givenOut"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="no">No</SelectItem><SelectItem value="yes">Yes</SelectItem></SelectContent>
+              </Select>
+            </div>
+
             {/* Device Information */}
             <div className="space-y-2">
               <Label htmlFor="imei">IMEI Number *</Label>
@@ -325,7 +385,7 @@ const response = await fetch(`/api/repairs/${id}`, {
                   <SelectItem value="unassigned">
   Unassigned
 </SelectItem>
-                  {technicians.map((tech) => (
+                  {technicians.filter((tech) => tech.role !== 'viewer').map((tech) => (
                     <SelectItem key={tech.id} value={tech.id.toString()}>
                       {tech.name}
                     </SelectItem>
@@ -372,6 +432,16 @@ const response = await fetch(`/api/repairs/${id}`, {
               />
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="dateCompleted">Date Completed</Label>
+              <Input id="dateCompleted" type="date" value={formData.dateCompleted} onChange={(e) => setFormData({ ...formData, dateCompleted: e.target.value })} />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="cost">Repair Cost</Label>
+              <Input id="cost" type="number" step="0.01" value={formData.cost} onChange={(e) => setFormData({ ...formData, cost: e.target.value })} />
+            </div>
+
             {/* Complaint & Solution */}
             <div className="md:col-span-2 space-y-2">
               <Label htmlFor="complaint">Customer Complaint *</Label>
@@ -394,6 +464,11 @@ const response = await fetch(`/api/repairs/${id}`, {
                 placeholder="Describe the fix..."
                 rows={3}
               />
+            </div>
+
+            <div className="md:col-span-2 space-y-2">
+              <Label htmlFor="remarks">Remarks</Label>
+              <Textarea id="remarks" value={formData.remarks} onChange={(e) => setFormData({ ...formData, remarks: e.target.value })} placeholder="Additional repair notes..." rows={3} />
             </div>
 
             {/* Photos */}

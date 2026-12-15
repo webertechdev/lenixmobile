@@ -57,3 +57,17 @@ export async function requireWriteAccess() {
 
   return { current, response: null };
 }
+
+export async function requireAdminAccess() {
+  const current = await getCurrentDbUser();
+
+  if (!current.user) {
+    return { current, response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+  }
+
+  if (!current.dbUser || current.dbUser.role !== "admin") {
+    return { current, response: NextResponse.json({ error: "Only administrators can delete repairs." }, { status: 403 }) };
+  }
+
+  return { current, response: null };
+}

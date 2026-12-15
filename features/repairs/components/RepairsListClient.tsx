@@ -21,9 +21,10 @@ interface RepairsListClientProps {
   totalItems: number;
   page: number;
   pageSize: number;
+  canDelete: boolean;
 }
 
-export function RepairsListClient({ repairs, technicians, searchQuery, status, totalItems, page, pageSize }: RepairsListClientProps) {
+export function RepairsListClient({ repairs, technicians, searchQuery, status, totalItems, page, pageSize, canDelete }: RepairsListClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -113,6 +114,7 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
                   <TableHead>IMEI</TableHead>
                   <TableHead>Assigned</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Given Out</TableHead>
                   <TableHead className="text-right">Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -153,6 +155,11 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
                           {row.repair.status.toUpperCase().replace("_", " ")}
                         </Badge>
                       </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={row.repair.givenOut ? "bg-green-50 text-green-700" : "bg-slate-100 text-slate-700"}>
+                          {row.repair.givenOut ? "Yes" : "No"}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end items-center gap-1">
                           <Link href={repairHref(row.repair.id)}>
@@ -160,14 +167,14 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
                               View
                             </Button>
                           </Link>
-                          <RepairActions repairId={row.repair.id} repairNumber={row.repair.repairNumber} />
+                          <RepairActions repairId={row.repair.id} repairNumber={row.repair.repairNumber} canDelete={canDelete} />
                         </div>
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                       <Wrench className="h-8 w-8 mx-auto mb-2 opacity-30" />
                       No repairs found. Try adjusting your search.
                     </TableCell>

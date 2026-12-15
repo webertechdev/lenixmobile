@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { repairs, customers, repairParts, inventory, statusHistory } from '@/drizzle/schema';
+import { repairs, customers, repairParts, repairServices, inventory, statusHistory } from '@/drizzle/schema';
 import { logAction } from '@/features/audit/services/audit-service';
 import { count, eq, sql, and } from 'drizzle-orm';
 export async function generateRepairNumber() {
@@ -75,10 +75,22 @@ export async function updateRepair(id: number, data: any, userId: number) {
     repairNumber: _repairNumber,
     createdAt: _createdAt,
     updatedAt: _updatedAt,
+    customerName,
+    aftersalesHandlerDetails,
     customer,
     technician,
     ...updateData
   } = data;
+
+  if (oldRepair && customerName !== undefined) {
+    await db.update(customers).set({
+      name: String(customerName),
+      ...(updateData.phoneNumber !== undefined ? { phone: String(updateData.phoneNumber) } : {}),
+      ...(updateData.city !== undefined ? { city: updateData.city || null } : {}),
+      ...(updateData.region !== undefined ? { region: updateData.region || null } : {}),
+      updatedAt: new Date(),
+    }).where(eq(customers.id, oldRepair.customerId));
+  }
 
   // Convert numeric IDs
   if (updateData.customerId !== undefined && updateData.customerId !== null) {
@@ -167,8 +179,10 @@ export async function deleteRepair(id: number, userId: number) {
   const [oldRepair] = await db.select().from(repairs).where(eq(repairs.id, id));
   if (!oldRepair) throw new Error('Repair not found');
   
-  // Also delete related repair parts
+  // Delete every dependent record first because the existing foreign keys use ON DELETE NO ACTION.
+  await db.delete(repairServices).where(eq(repairServices.repairId, id));
   await db.delete(repairParts).where(eq(repairParts.repairId, id));
+  await db.delete(statusHistory).where(eq(statusHistory.repairId, id));
   
   const [deletedRepair] = await db.delete(repairs)
     .where(eq(repairs.id, id))

@@ -399,6 +399,9 @@ type HistoryRow = Awaited<
         "Device Model": repair.deviceModel,
         IMEI: repair.imei,
         "Repair Phone Number": repair.phoneNumber,
+        "Customer Type": repair.customerType ? formatStatus(repair.customerType) : "Not marked",
+        "Onfon Aftersale Handler": repair.aftersalesHandler || "",
+        "Given Out": repair.givenOut ? "Yes" : "No",
         City: repair.city || "",
         Region: repair.region || "",
 

@@ -9,13 +9,14 @@ import { useRouter } from "next/navigation";
 interface RepairActionsProps {
   repairId: number;
   repairNumber: string;
+  canDelete?: boolean;
 }
 
-export function RepairActions({ repairId, repairNumber }: RepairActionsProps) {
+export function RepairActions({ repairId, repairNumber, canDelete = false }: RepairActionsProps) {
   const router = useRouter();
 
   const handleDelete = async () => {
-    if (!confirm(`Are you sure you want to delete repair ${repairNumber}?`)) return;
+    if (!confirm(`WARNING: Permanently delete repair ${repairNumber}?\n\nThis removes the repair, its charges, parts, services, and status history. This action cannot be undone.`)) return;
 
     try {
       const response = await fetch(`/api/repairs/${repairId}`, {
@@ -46,7 +47,7 @@ export function RepairActions({ repairId, repairNumber }: RepairActionsProps) {
           <Edit className="h-4 w-4" />
         </Button>
       </Link>
-      <Button 
+      {canDelete && <Button
         variant="ghost" 
         size="sm" 
         className="text-red-500 hover:text-red-700" 
@@ -54,7 +55,7 @@ export function RepairActions({ repairId, repairNumber }: RepairActionsProps) {
         onClick={handleDelete}
       >
         <Trash2 className="h-4 w-4" />
-      </Button>
+      </Button>}
     </div>
   );
 }

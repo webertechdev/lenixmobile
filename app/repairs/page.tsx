@@ -20,6 +20,7 @@ import { RepairsListClient } from '@/features/repairs/components/RepairsListClie
 import { StatusFilterCards } from '@/app/repairs/components/StatusFilterCards';
 import { RefreshButton } from '@/components/common/RefreshButton';
 import { ExcelExportButton } from '@/components/common/ExcelExportButton';
+import { getCurrentDbUser } from '@/lib/auth/permissions';
 
 export default async function RepairsPage({
   searchParams,
@@ -33,6 +34,8 @@ export default async function RepairsPage({
   let allStatusTotal = 0;
   let statusCounts: Record<string, number> = {};
   const params = await searchParams;
+  const { dbUser } = await getCurrentDbUser();
+  const canDelete = dbUser?.role === 'admin';
   const pageSizeOptions = [5, 50, 100];
   const requestedPageSize = Number(params.pageSize);
   const pageSize = pageSizeOptions.includes(requestedPageSize) ? requestedPageSize : 5;
@@ -168,6 +171,7 @@ export default async function RepairsPage({
             totalItems={totalItems}
             page={Math.min(page, Math.max(1, Math.ceil(totalItems / pageSize)))}
             pageSize={pageSize}
+            canDelete={canDelete}
           />
         </div>
 

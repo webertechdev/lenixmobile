@@ -31,9 +31,10 @@ export default function NewRepairPage() {
   const [formData, setFormData] = useState({
     customerId: '',
     customerName: '',
-    customerType: 'walk_in',
+    customerType: '',
     aftersalesHandler: '',
     aftersalesHandlerDetails: '',
+    givenOut: false,
     technicianId: '',
     deviceModel: '',
     imei: '',
@@ -96,6 +97,7 @@ export default function NewRepairPage() {
     try {
       const payload = {
         ...formData,
+        customerType: formData.customerType || null,
         aftersalesHandler: formData.aftersalesHandler === 'other' ? formData.aftersalesHandlerDetails.trim() : formData.aftersalesHandler,
       };
       const response = await fetch('/api/repairs', {
@@ -200,13 +202,14 @@ export default function NewRepairPage() {
             <div className="space-y-2">
               <Label htmlFor="customerType">Customer Type *</Label>
               <Select
-                value={formData.customerType}
-                onValueChange={(value) => setFormData({ ...formData, customerType: value })}
+                value={formData.customerType || 'unmarked'}
+                onValueChange={(value) => setFormData({ ...formData, customerType: value === 'unmarked' ? '' : value })}
               >
                 <SelectTrigger id="customerType">
                   <SelectValue placeholder="Select customer type" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="unmarked">Not marked</SelectItem>
                   <SelectItem value="walk_in">Walk-in</SelectItem>
                   <SelectItem value="parcel">Parcel</SelectItem>
                 </SelectContent>
@@ -236,6 +239,20 @@ export default function NewRepairPage() {
                   required
                 />
               )}
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="givenOut">Given Out?</Label>
+              <Select
+                value={formData.givenOut ? 'yes' : 'no'}
+                onValueChange={(value) => setFormData({ ...formData, givenOut: value === 'yes' })}
+              >
+                <SelectTrigger id="givenOut"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="no">No</SelectItem>
+                  <SelectItem value="yes">Yes</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Device Information */}
