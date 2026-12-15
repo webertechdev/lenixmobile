@@ -26,7 +26,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
     email: "",
     phone: "",
     specialization: "",
-    role: "technician",
+    role: "viewer",
     password: "",
   });
 
@@ -66,7 +66,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
 
       // Reset form after 2 seconds
       setTimeout(() => {
-        setFormData({ name: "", email: "", phone: "", specialization: "", role: "technician", password: "" });
+        setFormData({ name: "", email: "", phone: "", specialization: "", role: "viewer", password: "" });
         setInviteStatus(null);
         setOpen(false);
         onTechnicianAdded?.();
@@ -90,7 +90,7 @@ export function AddTechnicianDialog({ onTechnicianAdded }: { onTechnicianAdded?:
         <DialogHeader>
           <DialogTitle>Add New Team Member</DialogTitle>
           <DialogDescription>
-            Create a team member profile. Leave Password blank to send an invitation, or set a password to create the account immediately.
+            Create a team member profile. New accounts default to Viewer; choose a higher role only when you explicitly approve it.
           </DialogDescription>
         </DialogHeader>
 

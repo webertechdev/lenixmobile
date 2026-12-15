@@ -65,13 +65,15 @@ export default function LoginPage() {
         try {
           const syncResponse = await fetch('/api/auth/sync-user', { method: 'POST' })
           const syncData = await syncResponse.json()
-          
-          if (syncData.user?.isFirstUser) {
+
+          if (!syncResponse.ok) {
+            await supabase.auth.signOut()
+            toast.error(syncData.error || 'Your account is awaiting Admin approval.')
+            return
+          } else if (syncData.user?.isFirstUser) {
             toast.success(`Welcome, ${syncData.user.name}! You have been set up as admin.`)
           } else if (syncResponse.ok) {
             toast.success(`Welcome back${syncData.user?.role === 'admin' ? ', Admin' : ''}!`)
-          } else {
-            toast.warning('Database sync issue. Please contact support.')
           }
         } catch (syncErr) {
           console.error('Failed to sync user:', syncErr)

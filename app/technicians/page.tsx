@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { User, Phone, Briefcase, Database, Wrench, Shield, UserCheck, Trash2, Edit, Mail, Eye } from "lucide-react";
+import { User, Phone, Briefcase, Database, Wrench, Shield, UserCheck, Trash2, Edit, Mail, Eye, CheckCircle2, Snowflake, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { AddTechnicianDialog } from "@/features/technicians/components/AddTechnicianDialog";
@@ -100,7 +100,7 @@ export default function TechniciansPage() {
   };
 
   const handleDelete = async (id: number, name: string) => {
-    if (!confirm(`Are you sure you want to delete ${name}?`)) return;
+    if (!confirm(`Delete ${name}'s account? This revokes sign-in access and removes the team profile.`)) return;
     
     try {
       const response = await fetch(`/api/technicians/${id}`, {
@@ -112,10 +112,28 @@ export default function TechniciansPage() {
         throw new Error(data.error || "Failed to delete technician");
       }
       
-      toast.success("Technician deleted successfully");
+      const data = await response.json();
+      toast.success(data.message || "User account deleted successfully");
       fetchTechnicians();
     } catch (err: any) {
       toast.error(err.message);
+    }
+  };
+
+  const handleAccountAction = async (id: number, action: "approve" | "freeze" | "unfreeze", name: string) => {
+    if (!confirm(`Are you sure you want to ${action} ${name}'s account?`)) return;
+    try {
+      const response = await fetch(`/api/technicians/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Failed to ${action} account`);
+      toast.success(data.message || `Account ${action}d successfully`);
+      fetchTechnicians();
+    } catch (err: any) {
+      toast.error(err.message || `Failed to ${action} account`);
     }
   };
 
@@ -178,11 +196,14 @@ export default function TechniciansPage() {
     }
   };
 
+  const getAccountStatusLabel = (tech: any) => {
+    if (tech.invitationStatus === "accepted" && tech.isActive === false) return "Frozen";
+    if (tech.invitationStatus === "pending" && tech.userId) return "Pending Admin Approval";
+    return getInvitationStatusLabel(tech.invitationStatus);
+  };
+
   const canDelete = (tech: any) => {
-    // Only admin can delete team leads and admins; team lead can delete technicians
-    if (currentUserRole === "admin") return true;
-    if (currentUserRole === "team_lead" && tech.role !== "admin" && tech.role !== "team_lead") return true;
-    return false;
+    return currentUserRole === "admin";
   };
 
   return (
@@ -317,12 +338,12 @@ export default function TechniciansPage() {
                           variant={tech.invitationStatus === "accepted" ? "default" : "secondary"}
                           className={getInvitationStatusColor(tech.invitationStatus)}
                         >
-                          {getInvitationStatusLabel(tech.invitationStatus)}
+                          {getAccountStatusLabel(tech)}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
-                          {currentUserRole === "admin" && tech.invitationStatus !== "accepted" && (
+                          {currentUserRole === "admin" && tech.invitationStatus !== "accepted" && !tech.userId && (
                             <Button 
                               variant="ghost" 
                               size="sm" 
@@ -333,15 +354,30 @@ export default function TechniciansPage() {
                               <Mail className="h-4 w-4" />
                             </Button>
                           )}
-	                          {currentUserRole === "admin" && (
-	                            <EditTechnicianDialog technician={tech} onTechnicianUpdated={fetchTechnicians} />
-	                          )}
+                          {currentUserRole === "admin" && tech.invitationStatus === "pending" && tech.userId && (
+                            <Button variant="ghost" size="sm" title="Approve account" className="text-green-600 hover:text-green-800" onClick={() => handleAccountAction(tech.id, "approve", tech.name)}>
+                              <CheckCircle2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {currentUserRole === "admin" && tech.invitationStatus === "accepted" && tech.isActive !== false && (
+                            <Button variant="ghost" size="sm" title="Freeze account" className="text-orange-600 hover:text-orange-800" onClick={() => handleAccountAction(tech.id, "freeze", tech.name)}>
+                              <Snowflake className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {currentUserRole === "admin" && tech.invitationStatus === "accepted" && tech.isActive === false && (
+                            <Button variant="ghost" size="sm" title="Unfreeze account" className="text-blue-600 hover:text-blue-800" onClick={() => handleAccountAction(tech.id, "unfreeze", tech.name)}>
+                              <Play className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {currentUserRole === "admin" && (
+				                    <EditTechnicianDialog technician={tech} onTechnicianUpdated={fetchTechnicians} />
+				                  )}
 	                          {canDelete(tech) && (
 	                            <Button 
                                 variant="ghost" 
                                 size="sm" 
                                 className="text-red-500 hover:text-red-700" 
-                                title="Delete"
+                                title="Delete user account"
                                 onClick={() => handleDelete(tech.id, tech.name)}
                               >
 	                              <Trash2 className="h-4 w-4" />

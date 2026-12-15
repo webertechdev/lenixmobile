@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         email: data.email,
         password: requestedPassword,
         email_confirm: true,
-        user_metadata: { full_name: data.name, role: data.role || 'technician' },
+          user_metadata: { full_name: data.name, role: data.role || 'viewer' },
       });
 
       if (createAuthError || !createdAuth.user) {
@@ -117,12 +117,12 @@ export async function POST(req: Request) {
           supabaseId: createdAuth.user.id,
           email: data.email,
           name: data.name,
-          role: data.role || 'technician',
+          role: data.role || 'viewer',
         }).returning();
 
         const newTechnician = await createTechnician({
           name: data.name, email: data.email, phone: data.phone,
-          specialization: data.specialization || null, role: data.role || 'technician',
+          specialization: data.specialization || null, role: data.role || 'viewer',
           userId: newUser.id,
         });
 
@@ -148,13 +148,57 @@ export async function POST(req: Request) {
       }, { status: 503 });
     }
 
+    const adminClient = createAdminClient();
+    const { data: existingAuthUsers } = await adminClient.auth.admin.listUsers();
+    const existingAuthUser = existingAuthUsers?.users?.find((authUser: any) => authUser.email?.toLowerCase() === data.email);
+    const [existingPublicUser] = await db.select().from(users).where(eq(users.email, data.email));
+
+    if (existingPublicUser || existingAuthUser) {
+      const linkedUser = existingPublicUser || (existingAuthUser
+        ? (await db.insert(users).values({
+            supabaseId: existingAuthUser.id,
+            email: data.email,
+            name: data.name,
+            role: data.role || 'viewer',
+          }).returning())[0]
+        : null);
+      if (!linkedUser) return NextResponse.json({ error: 'Unable to merge the existing account.' }, { status: 500 });
+      const selectedRole = data.role || 'viewer';
+      await db.update(users).set({ name: data.name, email: data.email, role: selectedRole, updatedAt: new Date() }).where(eq(users.id, linkedUser.id));
+      if (existingAuthUser) {
+        await adminClient.auth.admin.updateUserById(existingAuthUser.id, {
+          user_metadata: { ...existingAuthUser.user_metadata, full_name: data.name, role: selectedRole, approval_status: existingAuthUser.email_confirmed_at ? 'approved' : 'pending' },
+        });
+      }
+      const mergedTechnician = await createTechnician({
+        name: data.name,
+        email: data.email,
+        phone: data.phone,
+        specialization: data.specialization || null,
+        role: selectedRole,
+        userId: linkedUser.id,
+      });
+      const isConfirmed = Boolean(existingAuthUser?.email_confirmed_at);
+      const [updatedMergedTechnician] = await db.update(technicians).set({
+        invitationStatus: isConfirmed ? 'accepted' : 'pending',
+        isActive: isConfirmed,
+        updatedAt: new Date(),
+      }).where(eq(technicians.id, mergedTechnician.id)).returning();
+      return NextResponse.json({
+        message: isConfirmed ? 'Existing account merged and activated.' : 'Existing account merged; email confirmation is still required.',
+        technician: updatedMergedTechnician,
+        mergedExistingAccount: true,
+        invitationSent: false,
+      }, { status: 201 });
+    }
+
     // Create technician record FIRST (before inviting).
     const newTechnician = await createTechnician({
       name: data.name,
       email: data.email,
       phone: data.phone,
       specialization: data.specialization || null,
-      role: data.role || 'technician',
+      role: data.role || 'viewer',
       userId: null, // IMPORTANT: This will be linked when user verifies email
     });
 
@@ -182,7 +226,7 @@ export async function POST(req: Request) {
             {
               data: {
                 full_name: data.name,
-                role: data.role || 'technician',
+                role: data.role || 'viewer',
                 technician_id: newTechnician.id,
               },
             }

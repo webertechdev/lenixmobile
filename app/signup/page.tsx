@@ -36,8 +36,8 @@ export default function SignupPage() {
 
       toast.success(
         data.requiresEmailConfirmation
-          ? 'Account created. Check your email to confirm it, then sign in.'
-          : 'Account created! Please sign in.',
+          ? 'Confirm your email, then wait for Admin approval. Your default role is Viewer.'
+          : 'Signup submitted. An Admin must approve your Viewer account before you can sign in.',
       )
       router.push('/login')
     } catch (err: any) {
@@ -69,7 +69,7 @@ export default function SignupPage() {
               Sign Up
             </CardTitle>
             <CardDescription>
-              The first user to sign up will be automatically set as the system Admin.
+              Confirm your personal email first. An Admin must then approve your account; new signups start as read-only Viewers.
             </CardDescription>
           </CardHeader>
           <CardContent>
