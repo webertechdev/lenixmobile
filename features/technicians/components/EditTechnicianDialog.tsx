@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Loader2, Shield, UserCheck, Wrench, Edit } from "lucide-react";
+import { Loader2, Shield, UserCheck, Wrench, Edit, Eye } from "lucide-react";
 
 export function EditTechnicianDialog({ 
   technician, 
@@ -32,6 +32,7 @@ export function EditTechnicianDialog({
     specialization: technician.specialization || "",
     role: technician.role || "technician",
     isActive: technician.isActive ?? true,
+    password: "",
   });
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function EditTechnicianDialog({
         specialization: technician.specialization || "",
         role: technician.role || "technician",
         isActive: technician.isActive ?? true,
+        password: "",
       });
     }
   }, [open, technician]);
@@ -162,8 +164,27 @@ export function EditTechnicianDialog({
                     Admin
                   </span>
                 </SelectItem>
+                <SelectItem value="viewer">
+                  <span className="flex items-center gap-2">
+                    <Eye className="h-4 w-4 text-gray-500" />
+                    Viewer
+                  </span>
+                </SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit-password">Set or reset password</Label>
+            <Input
+              id="edit-password"
+              type="password"
+              minLength={6}
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              placeholder="Leave blank to keep the current password"
+            />
+            <p className="text-xs text-muted-foreground">For invited profiles, entering a password creates and activates their sign-in account.</p>
           </div>
 
           <div className="flex gap-2 pt-4">

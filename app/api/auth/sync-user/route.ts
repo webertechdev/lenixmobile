@@ -34,9 +34,25 @@ export async function POST(req: Request) {
     }
 
     if (existingUser.length > 0) {
+      const currentUser = existingUser[0];
+      const linkedProfile = await db
+        .select()
+        .from(technicians)
+        .where(eq(technicians.userId, currentUser.id));
+
+      if (linkedProfile.length === 0) {
+        await db.insert(technicians).values({
+          userId: currentUser.id,
+          name: currentUser.name || user.email?.split('@')[0] || 'User',
+          email: currentUser.email || user.email || '',
+          role: currentUser.role,
+          invitationStatus: 'accepted',
+        });
+      }
+
       return NextResponse.json({ 
         message: 'User already synced',
-        user: existingUser[0]
+        user: currentUser
       });
     }
 
@@ -84,6 +100,18 @@ export async function POST(req: Request) {
           role: userRole,
         })
         .returning();
+
+      // Keep Team Management as the single visible directory for all accounts,
+      // including self-signup users who were not created from an invitation.
+      if (!technicianProfile) {
+        await db.insert(technicians).values({
+          userId: newUser.id,
+          name: newUser.name || user.email?.split('@')[0] || 'User',
+          email: newUser.email || user.email || '',
+          role: userRole,
+          invitationStatus: 'accepted',
+        });
+      }
 
       // If this user was invited, link them to the technician profile
       if (technicianProfile) {

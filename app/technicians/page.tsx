@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
-import { User, Phone, Briefcase, Database, Wrench, Shield, UserCheck, Trash2, Edit, Mail } from "lucide-react";
+import { User, Phone, Briefcase, Database, Wrench, Shield, UserCheck, Trash2, Edit, Mail, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { AddTechnicianDialog } from "@/features/technicians/components/AddTechnicianDialog";
@@ -26,6 +26,7 @@ export default function TechniciansPage() {
   const page = Number(searchParams.get("page")) > 0 ? Number(searchParams.get("page")) : 1;
   const searchQuery = searchParams.get("q")?.trim() || "";
   const [totalItems, setTotalItems] = useState(0);
+  const [roleCounts, setRoleCounts] = useState<Record<string, number>>({});
 
   useEffect(() => {
     fetchCurrentUserRole();
@@ -56,6 +57,11 @@ export default function TechniciansPage() {
       if (response.ok && Array.isArray(data)) {
         setAllTechs(data);
         setTotalItems(Number(response.headers.get("X-Total-Count") || data.length));
+        try {
+          setRoleCounts(JSON.parse(response.headers.get("X-Role-Counts") || "{}"));
+        } catch {
+          setRoleCounts({});
+        }
       } else if (!response.ok) {
         setError(data.error || "Failed to load technicians");
       }
@@ -132,6 +138,7 @@ export default function TechniciansPage() {
     switch (role) {
       case "admin": return <Shield className="h-3 w-3 text-red-500" />;
       case "team_lead": return <UserCheck className="h-3 w-3 text-purple-500" />;
+      case "viewer": return <Eye className="h-3 w-3 text-gray-500" />;
       default: return <Wrench className="h-3 w-3 text-blue-500" />;
     }
   };
@@ -183,7 +190,7 @@ export default function TechniciansPage() {
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Team Management</h1>
-          <p className="text-muted-foreground">Manage roles and permissions — 1 Admin, 1 Team Lead, Many Technicians</p>
+          <p className="text-muted-foreground">Manage team profiles, roles, access, and invitations</p>
         </div>
         {/* RESTORED: Only Admin can add team members */}
         {currentUserRole === "admin" && (
@@ -199,8 +206,8 @@ export default function TechniciansPage() {
               <Shield className="h-5 w-5 text-red-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{allTechs.filter(t => t.role === "admin").length}</p>
-              <p className="text-sm text-muted-foreground">Admin (Max 1)</p>
+              <p className="text-2xl font-bold">{roleCounts.admin || 0}</p>
+              <p className="text-sm text-muted-foreground">Admins</p>
             </div>
           </CardContent>
         </Card>
@@ -210,8 +217,8 @@ export default function TechniciansPage() {
               <UserCheck className="h-5 w-5 text-purple-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{allTechs.filter(t => t.role === "team_lead").length}</p>
-              <p className="text-sm text-muted-foreground">Team Lead (Max 1)</p>
+              <p className="text-2xl font-bold">{roleCounts.team_lead || 0}</p>
+              <p className="text-sm text-muted-foreground">Team Leads</p>
             </div>
           </CardContent>
         </Card>
@@ -221,8 +228,19 @@ export default function TechniciansPage() {
               <Wrench className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <p className="text-2xl font-bold">{allTechs.filter(t => t.role === "technician").length}</p>
+              <p className="text-2xl font-bold">{roleCounts.technician || 0}</p>
               <p className="text-sm text-muted-foreground">Technicians</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-3 py-4">
+            <div className="rounded-lg bg-gray-100 p-2 dark:bg-gray-950">
+              <Eye className="h-5 w-5 text-gray-600" />
+            </div>
+            <div>
+              <p className="text-2xl font-bold">{roleCounts.viewer || 0}</p>
+              <p className="text-sm text-muted-foreground">Viewers</p>
             </div>
           </CardContent>
         </Card>
@@ -250,6 +268,7 @@ export default function TechniciansPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
+                  <TableHead>Email</TableHead>
                   <TableHead>Specialization</TableHead>
                   <TableHead>Phone</TableHead>
                   <TableHead>Role</TableHead>
@@ -260,7 +279,7 @@ export default function TechniciansPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                       Loading...
                     </TableCell>
                   </TableRow>
@@ -271,6 +290,7 @@ export default function TechniciansPage() {
                         <User className="h-4 w-4 text-muted-foreground" />
                         {tech.name}
                       </TableCell>
+                      <TableCell className="text-sm">{tech.email || "N/A"}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <Briefcase className="h-3 w-3 text-muted-foreground" />
@@ -333,7 +353,7 @@ export default function TechniciansPage() {
                   ))
                 ) : !error && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                       <Wrench className="h-8 w-8 mx-auto mb-2 opacity-30" />
                       No team members found. Click "Add Team Member" to create your first team member.
                     </TableCell>

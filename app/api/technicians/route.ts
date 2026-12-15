@@ -36,8 +36,17 @@ export async function GET(req: Request) {
       : undefined;
     const pageSize = [5, 50, 100].includes(requestedPageSize) ? requestedPageSize : 5;
     const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-    const totalRows = await db.select({ count: count() }).from(technicians).where(searchCondition);
+    const [totalRows, roleRows] = await Promise.all([
+      db.select({ count: count() }).from(technicians).where(searchCondition),
+      db.select({ role: technicians.role, count: count() })
+        .from(technicians)
+        .where(searchCondition)
+        .groupBy(technicians.role),
+    ]);
     const totalItems = Number(totalRows[0]?.count || 0);
+    const roleCounts = Object.fromEntries(
+      roleRows.map((row: { role: string; count: number | string }) => [row.role, Number(row.count)]),
+    );
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const safePage = Math.min(page, totalPages);
     const query = db.select().from(technicians)
@@ -48,7 +57,10 @@ export async function GET(req: Request) {
       : await query;
 
     return NextResponse.json(techs, {
-      headers: { 'X-Total-Count': String(totalItems) },
+      headers: {
+        'X-Total-Count': String(totalItems),
+        'X-Role-Counts': JSON.stringify(roleCounts),
+      },
     });
   } catch (error: any) {
     console.error('Error fetching technicians:', error);
