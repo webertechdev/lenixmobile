@@ -18,6 +18,7 @@ import { RepairCharges } from '@/features/repairs/components/RepairCharges';
 export default async function RepairDetailPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ page?: string; pageSize?: string; q?: string; status?: string }> }) {
   const { id } = await params;
   const repairId = parseInt(id);
+  if (!Number.isInteger(repairId) || repairId < 1) notFound();
   const listParams = await searchParams;
   const searchQuery = listParams.q?.trim() || "";
   const validStatuses = ["open", "in_progress", "waiting_parts", "swapped", "waiting_swap", "waiting_payment", "quality_check", "completed", "returned", "cancelled"];
@@ -53,6 +54,8 @@ export default async function RepairDetailPage({ params, searchParams }: { param
   const repairIds = await db
     .select({ id: repairs.id })
     .from(repairs)
+    .leftJoin(customers, eq(repairs.customerId, customers.id))
+    .leftJoin(technicians, eq(repairs.technicianId, technicians.id))
     .where(navigationCondition)
     .orderBy(desc(repairs.createdAt), desc(repairs.id));
   const currentIndex = repairIds.findIndex((repair: { id: number }) => repair.id === repairId);
