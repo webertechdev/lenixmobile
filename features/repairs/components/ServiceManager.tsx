@@ -19,6 +19,7 @@ import {
   Pencil,
   Loader2,
   Power,
+  Trash2,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -241,6 +242,20 @@ export function ServiceManager() {
     }
   };
 
+  const deactivate = async (item: any) => {
+    if (!item.isActive) return;
+    if (!window.confirm(`Deactivate the service "${item.name}"? It will remain in history but will no longer be active.`)) return;
+    try {
+      const response = await fetch(`/api/services/${item.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Failed to deactivate service");
+      toast.success("Service deactivated");
+      await load();
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to deactivate service");
+    }
+  };
+
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
 
@@ -443,7 +458,7 @@ export function ServiceManager() {
                     )}
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                     <span className="font-semibold whitespace-nowrap">
                       KSh{" "}
                       {Number(
@@ -467,7 +482,9 @@ export function ServiceManager() {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="h-10 w-10 shrink-0 cursor-pointer"
                       title="Edit service"
+                      aria-label={`Edit ${item.name}`}
                       onClick={() =>
                         startEditing(
                           item
@@ -481,6 +498,7 @@ export function ServiceManager() {
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="h-10 w-10 shrink-0 cursor-pointer"
                       title={
                         item.isActive
                           ? "Deactivate service"
@@ -492,6 +510,20 @@ export function ServiceManager() {
                     >
                       <Power className="h-4 w-4" />
                     </Button>
+                    {item.isActive && (
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        className="h-10 shrink-0 cursor-pointer gap-2 px-3"
+                        title={`Deactivate ${item.name}`}
+                        aria-label={`Deactivate ${item.name}`}
+                        onClick={() => void deactivate(item)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        <span className="hidden lg:inline">Deactivate</span>
+                      </Button>
+                    )}
                   </div>
                 </div>
               ))}

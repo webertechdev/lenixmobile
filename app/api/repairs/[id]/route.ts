@@ -3,7 +3,7 @@ import { updateRepair, deleteRepair } from '@/features/repairs/services/repair-s
 import { createClient } from '@/utils/supabase/server';
 import { requireWriteAccess, requireAdminAccess } from "@/lib/auth/permissions";
 import { db } from '@/lib/db';
-import { users, repairs } from '@/drizzle/schema';
+import { users, repairs, customers } from '@/drizzle/schema';
 import { eq } from 'drizzle-orm';
 
 async function getUserId(supabaseId: string) {
@@ -18,13 +18,30 @@ export async function GET(
   try {
     const { id } = await params;
     const repairId = parseInt(id);
-    const [repair] = await db.select().from(repairs).where(eq(repairs.id, repairId));
+    const [result] = await db.select({
+      repair: repairs,
+      customerName: customers.name,
+      customerEmail: customers.email,
+      customerPhone: customers.phone,
+      customerCity: customers.city,
+      customerRegion: customers.region,
+    })
+      .from(repairs)
+      .leftJoin(customers, eq(repairs.customerId, customers.id))
+      .where(eq(repairs.id, repairId));
     
-    if (!repair) {
+    if (!result) {
       return NextResponse.json({ error: 'Repair not found' }, { status: 404 });
     }
 
-    return NextResponse.json(repair);
+    return NextResponse.json({
+      ...result.repair,
+      customerName: result.customerName || '',
+      customerEmail: result.customerEmail || '',
+      customerPhone: result.customerPhone || result.repair.phoneNumber || '',
+      city: result.repair.city || result.customerCity || '',
+      region: result.repair.region || result.customerRegion || '',
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
