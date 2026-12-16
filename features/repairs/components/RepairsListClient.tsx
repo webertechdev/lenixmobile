@@ -65,6 +65,8 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
     return variants[status] || "bg-gray-100 text-gray-700";
   };
 
+  const getRoleLabel = (role?: string | null) => role === "team_lead" ? "Team Lead" : role === "viewer" ? "Viewer" : role === "admin" ? "Admin" : "Technician";
+
   return (
     <div className="space-y-4">
       <Card>
@@ -138,7 +140,7 @@ export function RepairsListClient({ repairs, technicians, searchQuery, status, t
                         <div className="flex items-center gap-2">
                           {row.technicianName ? (
                             <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
-                              {row.technicianName}
+                              {row.technicianName} · {getRoleLabel(row.technicianRole)}
                             </Badge>
                           ) : (
                             <span className="text-xs text-muted-foreground">Unassigned</span>

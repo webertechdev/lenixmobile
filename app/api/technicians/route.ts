@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { db } from '@/lib/db';
 import { technicians } from '@/drizzle/schema';
-import { count, desc, ilike, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
 export async function GET(req: Request) {
   try {
@@ -24,6 +24,7 @@ export async function GET(req: Request) {
     const requestedPageSize = Number(url.searchParams.get('pageSize'));
     const hasPagination = url.searchParams.has('page') || url.searchParams.has('pageSize');
     const searchQuery = url.searchParams.get('q')?.trim() || '';
+    const assignmentOnly = url.searchParams.get('forAssignment') === 'true';
     const searchCondition = searchQuery
       ? or(
           ilike(technicians.name, `%${searchQuery}%`),
@@ -34,13 +35,19 @@ export async function GET(req: Request) {
           sql`cast(${technicians.invitationStatus} as text) ilike ${`%${searchQuery}%`}`,
         )
       : undefined;
+    const assignmentCondition = assignmentOnly
+      ? and(eq(technicians.isActive, true), inArray(technicians.role, ['technician', 'team_lead']))
+      : undefined;
+    const combinedCondition = assignmentCondition
+      ? (searchCondition ? and(assignmentCondition, searchCondition) : assignmentCondition)
+      : searchCondition;
     const pageSize = [5, 50, 100].includes(requestedPageSize) ? requestedPageSize : 5;
     const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
     const [totalRows, roleRows] = await Promise.all([
-      db.select({ count: count() }).from(technicians).where(searchCondition),
+      db.select({ count: count() }).from(technicians).where(combinedCondition),
       db.select({ role: technicians.role, count: count() })
         .from(technicians)
-        .where(searchCondition)
+        .where(combinedCondition)
         .groupBy(technicians.role),
     ]);
     const totalItems = Number(totalRows[0]?.count || 0);
@@ -50,7 +57,7 @@ export async function GET(req: Request) {
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const safePage = Math.min(page, totalPages);
     const query = db.select().from(technicians)
-      .where(searchCondition)
+      .where(combinedCondition)
       .orderBy(desc(technicians.createdAt));
     const techs = hasPagination
       ? await query.limit(pageSize).offset((safePage - 1) * pageSize)

@@ -82,7 +82,7 @@ export default function EditRepairPage({ params }: { params: Promise<{ id: strin
       if (dynamicSolutions.length) setSolutionOptions(dynamicSolutions);
     }).catch(() => undefined);
     // Fetch technicians
-    fetch('/api/technicians')
+    fetch('/api/technicians?forAssignment=true')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setTechnicians(data);
@@ -442,9 +442,9 @@ const response = await fetch(`/api/repairs/${id}`, {
                   <SelectItem value="unassigned">
   Unassigned
 </SelectItem>
-                  {technicians.filter((tech) => tech.role !== 'viewer').map((tech) => (
+                  {technicians.filter((tech) => tech.role === 'technician' || tech.role === 'team_lead').map((tech) => (
                     <SelectItem key={tech.id} value={tech.id.toString()}>
-                      {tech.name}
+                      {tech.name} — {tech.role === 'team_lead' ? 'Team Lead' : 'Technician'}
                     </SelectItem>
                   ))}
                 </SelectContent>

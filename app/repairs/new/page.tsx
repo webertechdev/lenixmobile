@@ -125,7 +125,7 @@ export default function NewRepairPage() {
       if (dynamicIssues.length) setOtherRepairIssues(dynamicIssues);
       if (dynamicSolutions.length) setSolutionOptions(dynamicSolutions);
     }).catch(() => undefined);
-    fetch('/api/technicians')
+    fetch('/api/technicians?forAssignment=true')
       .then(res => res.json())
       .then(data => {
         if (Array.isArray(data)) setTechnicians(data);
@@ -461,9 +461,9 @@ export default function NewRepairPage() {
                   <SelectValue placeholder="Select technician" />
                 </SelectTrigger>
                 <SelectContent>
-                  {technicians.map((tech) => (
+                  {technicians.filter((tech) => tech.role === 'technician' || tech.role === 'team_lead').map((tech) => (
                     <SelectItem key={tech.id} value={tech.id.toString()}>
-                      {tech.name}
+                      {tech.name} — {tech.role === 'team_lead' ? 'Team Lead' : 'Technician'}
                     </SelectItem>
                   ))}
                 </SelectContent>

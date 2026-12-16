@@ -30,6 +30,7 @@ export default async function RepairsPage({
   let allRepairs: any[] = [];
   let error: string | null = null;
   let allTechnicians: any[] = [];
+  let assignableTechnicians: any[] = [];
   let totalItems = 0;
   let allStatusTotal = 0;
   let statusCounts: Record<string, number> = {};
@@ -102,8 +103,9 @@ export default async function RepairsPage({
   customerEmail: customers.email,
   customerPhone: customers.phone,
   customerCity: customers.city,
-  customerRegion: customers.region,
-  technicianName: technicians.name,
+      customerRegion: customers.region,
+      technicianName: technicians.name,
+      technicianRole: technicians.role,
 })
     .from(repairs)
     .leftJoin(customers, eq(repairs.customerId, customers.id))
@@ -112,12 +114,14 @@ export default async function RepairsPage({
     .orderBy(desc(repairs.createdAt))
   ;
 
-    [allRepairs, allTechnicians] = await Promise.all([
+    let activeTeam: any[] = [];
+    [allRepairs, activeTeam] = await Promise.all([
       repairQuery.limit(pageSize).offset(offset),
       // Fetch all technicians for assignment dropdown in parallel with the page query.
       db.select().from(technicians).where(eq(technicians.isActive, true)),
     ]);
-    allTechnicians = allTechnicians.filter((technician: any) => technician.role !== 'viewer');
+    allTechnicians = activeTeam;
+    assignableTechnicians = activeTeam.filter((technician: any) => technician.role === 'technician' || technician.role === 'team_lead');
   } catch (e: any) {
     console.error("Failed to fetch repairs:", e);
     error = e.message || "Failed to load repairs";
@@ -165,7 +169,7 @@ export default async function RepairsPage({
         <div className="md:col-span-2">
           <RepairsListClient
             repairs={allRepairs}
-            technicians={allTechnicians}
+            technicians={assignableTechnicians}
             searchQuery={searchQuery}
             status={activeStatus}
             totalItems={totalItems}
@@ -197,9 +201,10 @@ export default async function RepairsPage({
                     <Badge variant="outline" className={
                       tech.role === 'admin' ? 'bg-red-100 text-red-700 border-red-200' :
                       tech.role === 'team_lead' ? 'bg-purple-100 text-purple-700 border-purple-200' :
+                      tech.role === 'viewer' ? 'bg-slate-100 text-slate-700 border-slate-200' :
                       'bg-blue-100 text-blue-700 border-blue-200'
                     }>
-                      {tech.role === 'admin' ? 'Admin' : tech.role === 'team_lead' ? 'Team Lead' : 'Technician'}
+                      {tech.role === 'admin' ? 'Admin' : tech.role === 'team_lead' ? 'Team Lead' : tech.role === 'viewer' ? 'Viewer' : 'Technician'}
                     </Badge>
                   </div>
                 )) : (

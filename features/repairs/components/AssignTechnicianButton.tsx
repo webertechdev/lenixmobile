@@ -77,13 +77,10 @@ export function AssignTechnicianButton({ repairId, technicians, currentTechnicia
               <SelectValue placeholder="Select a technician" />
             </SelectTrigger>
             <SelectContent>
-              {technicians.filter(t => t.role !== 'admin' && t.role !== 'viewer').map((tech: any) => (
+              {technicians.filter(t => (t.role === 'technician' || t.role === 'team_lead') && t.isActive !== false).map((tech: any) => (
                 <SelectItem key={tech.id} value={tech.id.toString()}>
                   <span className="flex items-center gap-2">
-                    {tech.name} — {tech.specialization || 'Generalist'}
-                    {tech.role === 'team_lead' && (
-                      <span className="text-xs text-purple-500">(Lead)</span>
-                    )}
+                    {tech.name} — {tech.role === 'team_lead' ? 'Team Lead' : 'Technician'} · {tech.specialization || 'Generalist'}
                   </span>
                 </SelectItem>
               ))}

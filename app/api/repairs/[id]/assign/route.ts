@@ -48,6 +48,9 @@ export async function POST(
     if (!technician.length) {
       return NextResponse.json({ error: 'Technician not found' }, { status: 404 });
     }
+    if (!technician[0].isActive || (technician[0].role !== 'technician' && technician[0].role !== 'team_lead')) {
+      return NextResponse.json({ error: 'Only active Technicians or Team Leads can be assigned repairs.' }, { status: 400 });
+    }
 
     // Get current repair to check status
     const currentRepair = await db.select().from(repairs).where(eq(repairs.id, repairId));
