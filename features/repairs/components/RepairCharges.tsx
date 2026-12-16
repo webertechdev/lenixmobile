@@ -48,6 +48,7 @@ export function RepairCharges({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -202,6 +203,9 @@ export function RepairCharges({
     type: "part" | "service",
     id: number
   ) => {
+    const itemKey = `${type}:${id}`;
+    if (type === "service" && !window.confirm("Remove this service fee from the repair job?")) return;
+    setRemovingId(itemKey);
     try {
       const response = await fetch(
         `/api/repairs/${repairId}/charges`,
@@ -237,6 +241,8 @@ export function RepairCharges({
       toast.error(
         error?.message || "Failed to remove item"
       );
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -387,15 +393,15 @@ export function RepairCharges({
               services.map((service) => (
                 <div
                   key={service.id}
-                  className="flex items-center justify-between rounded border p-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded border p-3 text-sm"
                 >
-                  <span>
+                  <span className="min-w-0 flex-1">
                     {service.serviceName} ×{" "}
                     {service.quantity}
                   </span>
 
-                  <span className="flex items-center gap-3">
-                    <b>
+                  <span className="flex shrink-0 items-center gap-3">
+                    <b className="whitespace-nowrap">
                       KSh{" "}
                       {(
                         Number(service.unitFee) *
@@ -404,16 +410,17 @@ export function RepairCharges({
                     </b>
 
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() =>
-                        remove(
-                          "service",
-                          service.id
-                        )
-                      }
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      className="h-9 min-w-[96px] shrink-0 cursor-pointer gap-2 px-3"
+                      title={`Remove ${service.serviceName}`}
+                      aria-label={`Remove ${service.serviceName} from repair`}
+                      disabled={removingId === `service:${service.id}`}
+                      onClick={() => void remove("service", service.id)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {removingId === `service:${service.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                      <span>Remove</span>
                     </Button>
                   </span>
                 </div>
